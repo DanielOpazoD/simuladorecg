@@ -55,16 +55,24 @@
       ['Auricola destra', 'Orejuela der.'], ['Auricola sinistra', 'Orejuela izq.'],
       ['Valvola mitrale', 'Mitral'], ['Valvola tricuspide', 'Tricúspide'],
       ['Valvola aortica', 'Aórtica'], ['Valvola polmonare', 'Pulmonar'],
+      ['Coronaria destra', 'Coronaria derecha'], ['Circonflessa', 'Circunfleja'],
+      ['Interventricolare anteriore', 'Descendente ant.'],
+      ['Interventricolare posteriore', 'Descendente post.'],
     ]);
     for (const label of engine.ETIS) {
+      // Keep the case view to major arteries. The unmodified full atlas
+      // also labels veins and the common left main.
+      if (label.g === 'coronarie' && !names.has(label.n)) label.g = '';
       if (!names.has(label.n)) continue;
       label.d.textContent = names.get(label.n);
       label.w = 0;
     }
     const button = byId('b-eti');
+    let coronary = false;
     function show(enabled) {
       const mode = engine.st.mode;
-      const group = mode === 'valvole' ? 'valvole' : mode === 'intero' ? 'camere' : 'conduzione';
+      const group = mode === 'valvole' ? 'valvole' : coronary ? 'coronarie' :
+        mode === 'intero' ? 'camere' : 'conduzione';
       engine.usaEti(enabled ? [group] : [], false);
     }
     button.onclick = () => show(!engine.etiOn.size);
@@ -73,8 +81,168 @@
       event.stopImmediatePropagation();
       if (!event.repeat) button.click();
     }, true);
-    return () => show(engine.etiOn.size > 0);
+    return (useCoronaries = false) => {
+      coronary = useCoronaries;
+      show(engine.etiOn.size > 0);
+    };
   }
+
+  const walls = ['none','anterior','inferior','lateral','posterior','rv','diffuse','posterolateral'];
+  const arteries = ['none','lad','rca','lcx'];
+  const phases = ['acute','chronic','risk'];
+  function validPerfusion(p) {
+    return p === undefined || !!p && walls.includes(p.wall) && arteries.includes(p.artery) &&
+      ['both','wall','artery','off'].includes(p.layer) && phases.includes(p.phase) &&
+      Number.isSafeInteger(p.reset) && p.reset >= 0;
+  }
+
+  // Ship with the exact, pinned bca068e geometry. Its single arterial mesh
+  // consists of 39 connected components (13 tubes and 26 end caps).
+  // The regions below follow its topology, not a screen-space stroke.
+  function coronaryGroups({ THREE }, geo) {
+    const pos = geo.attributes.position;
+    if (pos.count !== 5240 || geo.index.count !== 10012*3) throw Error('Malla arterial incompatible');
+    const groups = new Float32Array(pos.count*3);
+    // Half-open vertex spans by branch, including the separate end caps.
+    // The first part of the anterior trunk is shared with the circumflex.
+    // Leave this left main stem neutral up to the arterial bifurcation.
+    const ranges = [
+      [[2960,3688],[3704,3936],[4312,4544],[4552,4720],[5192,5200],[5216,5232]],
+      [[1160,1456],[1464,2952],[3936,4312],[4544,4552],[4720,5192],[5200,5216],[5232,5240]],
+      [[0,832],[840,1160],[1456,1464],[2952,2960]],
+    ];
+    ranges.forEach((spans,k) => {
+      for (const [start,end] of spans) for (let i=start; i<end; i++) {
+        if (k===0 && i>=2960 && i<3688 && pos.getX(i)<3.7) continue;
+        groups[i*3+k] = 1;
+      }
+    });
+    geo.setAttribute('aCoronary',new THREE.BufferAttribute(groups,3));
+  }
+
+  // Work in the undeformed cardiac frame of MQ model.js. Along the LV
+  // axis, +s approaches the apex. In short axis +u faces the RV and +w
+  // faces the diaphragm. The soft margins denote schematic regions only.
+  const wallShader = `
+    uniform vec2 uCaseWall;
+    float wallSector(float theta,float center,float halfWidth) {
+      float d=abs(mod(theta-center+540.,360.)-180.);
+      return 1.-smoothstep(halfWidth-10.,halfWidth+10.,d);
+    }
+    float wallWeight(vec3 p,float id) {
+      vec3 d=p-vec3(2.4,-.1,1.4);
+      float s=dot(d,vec3(.4783832,-.6318089,.6098910));
+      float u=dot(d,vec3(-.6653005,.1925524,.7213174));
+      float w=dot(d,vec3(-.5731708,-.7508269,-.3282289));
+      float theta=degrees(atan(w,u+1.e-5));
+      float lv=length(vec3((s-1.)/7.8,u/3.4,w/3.4));
+      float endo=length(vec3((s-1.)/6.95,u/2.35,w/2.35));
+      float left=1.-smoothstep(1.02,1.15,lv);
+      float apex=smoothstep(6.62,7.82,s);
+      float base=smoothstep(.3,1.6,s);
+      if(id==1.) return left*base*max(apex,wallSector(theta,299.,75.));
+      if(id==2.) return left*smoothstep(1.9,3.1,s)*(1.-smoothstep(7.9,8.7,s))*wallSector(theta,91.,56.);
+      if(id==3.) return left*base*(1.-apex)*wallSector(theta,202.,43.);
+      if(id==4.) return left*base*(1.-smoothstep(4.1,5.7,s))*wallSector(theta,124.,37.);
+      if(id==5.) return smoothstep(1.055,1.18,lv)*smoothstep(.6,2.,u)*base*(1.-smoothstep(5.8,6.7,s));
+      if(id==6.) return left*base*(1.-smoothstep(1.04,1.21,endo));
+      if(id==7.) return left*base*(1.-smoothstep(5.0,6.5,s))*wallSector(theta,166.,49.);
+      return 0.;
+    }
+    void tintWall(vec3 p,vec3 state,float cover,inout vec3 col,inout vec3 em) {
+      if(uCaseWall.x==0.)return;
+      // Retain the advancing front and the recovery, mute the native orange
+      // plateau to distinguish it from the case's amber territory.
+      col=mix(col,vec3(.34,.047,.032),.80*state.x*(1.-state.z));
+      float a=wallWeight(p,uCaseWall.x)*cover;
+      float border=smoothstep(.18,.48,a)*(1.-smoothstep(.53,.83,a));
+      float old=step(.5,uCaseWall.y)*(1.-step(1.5,uCaseWall.y));
+      float risk=step(1.5,uCaseWall.y);
+      vec3 ochre=mix(vec3(.94,.405,.026),vec3(.72,.50,.26),old);
+      float grain=.82+.30*noise(p*4.);
+      col=mix(col,ochre*grain,a*(.93-.36*risk));
+      em=em*(1.-a*.48)+vec3(.34,.14,.018)*a*(1.-.45*risk)+vec3(.40,.26,.055)*border;
+    }
+  `;
+  function perfusionDriver(engine) {
+    const { THREE, heart, cam, ctl, st } = engine;
+    const wall = { value:new THREE.Vector2() }, artery = { value:new THREE.Vector3() };
+    const selected = heart.children.find(node=>node.geometry?.attributes.position.count===5240);
+    if (!selected) throw Error('Faltan las coronarias de la escena');
+    coronaryGroups(engine,selected.geometry);
+    heart.traverse(node=>{
+      const mat = node.material;
+      if (!mat) return;
+      const key = mat.customProgramCacheKey(), vessel = node===selected;
+      if (!vessel && !['k0','k3','k4grasso'].includes(key)) return;
+      const original = mat.onBeforeCompile;
+      mat.customProgramCacheKey = () => key+(vessel?'-coronary':'-territory');
+      mat.onBeforeCompile = (shader, renderer) => {
+        original.call(mat,shader,renderer);
+        const token = 'float ao=mix(uVal';
+        if (vessel) {
+          shader.uniforms.uCaseArtery = artery;
+          shader.vertexShader = 'attribute vec3 aCoronary;varying vec3 vCoronary;\n'+
+            shader.vertexShader.replace('vRest=position;', 'vCoronary=aCoronary;vRest=position;');
+          shader.fragmentShader = 'uniform vec3 uCaseArtery;varying vec3 vCoronary;\n'+
+            shader.fragmentShader.replace('totalEmissiveRadiance+=elE;', `totalEmissiveRadiance+=elE;
+            float ca=smoothstep(.03,.97,dot(vCoronary,uCaseArtery));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.005,.62,.43),ca);
+            totalEmissiveRadiance+=vec3(.012,.53,.38)*ca;
+            diffuseColor.a=mix(diffuseColor.a,1.,ca);`);
+        } else {
+          shader.uniforms.uCaseWall = wall;
+          const cover = key==='k3' ? '((fbr||fat||ves)?0.:1.)' : key==='k4grasso' ? '(1.-smoothstep(.03,.25,vE))' : '1.';
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {',wallShader+'\nvoid main() {')
+            .replace(token,`tintWall(vRest,st,${cover},diffuseColor.rgb,elE);`+token);
+        }
+      };
+      mat.needsUpdate = true;
+    });
+
+    const views = {
+      anterior:[.85,.20,.75], inferior:[-.09,-.97,.32], lateral:[1,.02,-.11],
+      posterior:[.53,-.72,-.91], rv:[-.64,-.18,.90], posterolateral:[.76,-.32,-.80],
+    };
+    const branches = { lad:views.anterior, rca:views.rv, lcx:views.lateral };
+    const center = byId('n-centro'), normalCenter = center.onclick;
+    let focus, previousReset, previousMode;
+    function orient() {
+      if (!focus) return normalCenter();
+      // Set the camera AND its goal together. No animated spin or brief
+      // flash of the wrong wall before the first frame is acknowledged.
+      const dir = st.mode==='spaccato' ? [.24,.71,1.04] :
+        views[focus.wall] || branches[focus.artery] || [.3,.15,1];
+      const front = focus.wall==='anterior' && st.mode!=='spaccato';
+      const dist = (front ? 41 : 36) * Math.max(1,1/cam.aspect);
+      const target = [1.6,front ? .4 : -.3,1.6];
+      st.libera = true;
+      engine.look(dir,dist,target);
+      ctl.target.set(...target);
+      cam.position.set(...dir).normalize().multiplyScalar(dist).add(ctl.target);
+      ctl.update();
+      engine.redraw();
+    }
+    center.onclick = orient;
+    return p => {
+      const showWall = p && (p.layer==='both' || p.layer==='wall');
+      const showVessel = p && (p.layer==='both' || p.layer==='artery');
+      wall.value.set(showWall ? walls.indexOf(p.wall) : 0, p ? phases.indexOf(p.phase) : 0);
+      const branch = showVessel ? p.artery : 'none';
+      artery.value.set(+(branch==='lad'),+(branch==='rca'),+(branch==='lcx'));
+      engine.cond.g.visible = st.cond && !(p && st.mode==='intero' && p.layer!=='off');
+      // The host already recentres both meshes and restores the active layers.
+      if (!!focus!==!!p) {
+        if (p && (p.wall!=='none' || p.artery!=='none')) center.style.setProperty('display','none','important');
+        else center.style.removeProperty('display');
+      }
+      focus = p;
+      if (focus && (previousReset!==p.reset || previousMode!==st.mode)) orient();
+      previousReset=p?.reset;
+      previousMode=st.mode;
+    };
+  }
+
 
   const profiles = {
     normal:null, rbbb:'bbd', lbbb:'bbs', pvc:'bev', vt:'tv',
@@ -82,7 +250,7 @@
   };
   const inRange = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
   function validRhythm(m) {
-    return m.type === 'mq:rhythm' && m.mode !== 'valvole' && inRange(m.t, 10000) &&
+    return m.type === 'mq:rhythm' && validPerfusion(m.perfusion) && m.mode !== 'valvole' && inRange(m.t, 10000) &&
       (m.a === null || inRange(m.a, m.atrial === 'flutter' ? 1 : 2)) &&
       (m.v === null || inRange(m.v, 2)) && (m.av === null || inRange(m.av, 1)) &&
       inRange(m.kick, 1) && inRange(m.squeeze, 1) &&
@@ -213,7 +381,7 @@
     const profile = settings.get('perfil');
     if (rhythmScene && !Object.hasOwn(profiles, profile)) return failed();
     const drive = rhythmScene ? rhythmDriver(engine, profile) : null;
-    let first = true;
+    let first = true, perfuse, coronary = false;
     // The synthetic vector, its projection and electrodes describe the
     // atlas ECG, not the case. Leave only anatomy, conduction and lighting.
     for (const layer of heart.parent.children) {
@@ -224,7 +392,6 @@
     function perspective(mode) {
       if (mode === 'intero' || mode === 'trasparente') setView('cuore');
       setMode(mode);
-      refreshLabels();
     }
     if (st.dis || st.body || st.eye || st.mode === 'intero' || st.mode === 'trasparente') setView('cuore');
     refreshLabels();
@@ -239,8 +406,19 @@
         catch (error) { console.error(error); return failed(); }
         stage.dataset.timeMs = String(msg.t);
       }
-      if (st.mode !== msg.mode) perspective(msg.mode);
+      const changedMode = st.mode !== msg.mode;
+      if (changedMode) perspective(msg.mode);
+      if (changedMode || coronary !== !!(drive && msg.perfusion)) {
+        coronary = !!(drive && msg.perfusion);
+        refreshLabels(coronary);
+      }
       if (st.lead !== msg.lead) setLead(msg.lead);
+      if (drive && (msg.perfusion || perfuse)) {
+        try {
+          perfuse ??= perfusionDriver(engine);
+          perfuse(msg.perfusion);
+        } catch (error) { console.error(error); return failed(); }
+      }
       if (drive || st.t !== msg.t) {
         st.t = msg.t;
         redraw();

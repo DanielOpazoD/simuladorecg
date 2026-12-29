@@ -1,4 +1,5 @@
 import { esc, icon, options } from "./helpers";
+import type { CoronaryMap } from "./coronary-case";
 import type { LeadMotion, MotionFrame } from "./lead-map-motion";
 import "./lead-map-player.css";
 
@@ -10,7 +11,7 @@ function elapsed(ms: number) {
 /** The map owns the trace and the cursor. This control only selects samples. */
 export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (frame: MotionFrame | null) => void) {
   const { frames, stops, fs } = motion, end = frames.length - 1;
-  if (end < 0) return { current: null, pause() {}, seek(_index: number) {}, dispose() {} };
+  if (end < 0) return { current: null, pause() {}, seek(_index: number) {}, setLandmarks(_map?:CoronaryMap) {}, dispose() {} };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController(), events = { signal: controller.signal };
   const dialog = host.closest("dialog");
@@ -32,7 +33,8 @@ export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (fr
   const slider = host.querySelector<HTMLInputElement>("#lm-time")!;
   const clock = host.querySelector<HTMLOutputElement>("output")!;
   const speed = host.querySelector<HTMLSelectElement>("[data-lm-speed]")!;
-  const phases = host.querySelectorAll<HTMLButtonElement>("[data-lm-phase]");
+  const phases = host.querySelector<HTMLElement>(".lm-phases")!;
+  let landmarks:CoronaryMap | undefined;
   let current: MotionFrame | null = null;
   let raf: number | null = null, position = 0, last = 0;
 
@@ -44,11 +46,26 @@ export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (fr
     slider.style.setProperty("--lm-progress", (100 * slider.valueAsNumber / end) + "%");
     clock.value = frame ? elapsed(frame.ms) : "— ms";
     slider.setAttribute("aria-valuetext", frame ? `${frame.phase}, ${clock.value}` : "Resumen del latido");
-    if (frame?.phase !== previous?.phase) {
-      phases.forEach((button, i) => button.setAttribute("aria-pressed", String(stops[i].label === frame?.phase)));
-      reset.disabled = !frame;
-    }
+    if (landmarks || frame?.phase !== previous?.phase) reflectPhase();
     onChange(frame);
+  }
+
+  function reflectPhase() {
+    phases.querySelectorAll<HTMLButtonElement>("button").forEach((button,i) => {
+      const active = landmarks ? landmarks.stops[i].index === current?.index : stops[i].label === current?.phase;
+      if (button.getAttribute("aria-pressed") !== String(active)) button.setAttribute("aria-pressed",String(active));
+    });
+    reset.disabled = !current;
+  }
+
+  function setLandmarks(map?:CoronaryMap) {
+    if (landmarks===map) return;
+    landmarks=map;
+    phases.innerHTML = (map?.stops ?? stops).map(stop =>
+      `<button type="button" data-lm-phase="${stop.index}">${esc(stop.label)}</button>`).join("");
+    reset.title = map ? "Volver al hallazgo" : "Volver al resumen";
+    reset.setAttribute("aria-label",reset.title);
+    reflectPhase();
   }
 
   function updatePlay() {
@@ -99,14 +116,17 @@ export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (fr
   // sample explicitly doesn't trigger a native input event.
   slider.addEventListener("click", () => { if (!current) seek(slider.valueAsNumber); }, events);
   slider.addEventListener("keydown", e => { if (!current && e.key === "Home") seek(0); }, events);
-  phases.forEach((button, i) => button.addEventListener("click", () => seek(stops[i].index), events));
-  reset.addEventListener("click", () => { pause(); show(null); }, events);
+  phases.addEventListener("click",event=>{
+    const button=(event.target as Element).closest<HTMLButtonElement>("[data-lm-phase]");
+    if (button) seek(Number(button.dataset.lmPhase));
+  },events);
+  reset.addEventListener("click", () => { if (landmarks) return seek(landmarks.focus); pause(); show(null); }, events);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); }, events);
   dialog?.addEventListener("close", pause, events);
   reduced.addEventListener("change", () => { pause(); updatePlay(); }, events);
   updatePlay();
   return {
-    pause, seek,
+    pause, seek, setLandmarks,
     get current() { return current; },
     dispose() { pause(); controller.abort(); host.replaceChildren(); },
   };

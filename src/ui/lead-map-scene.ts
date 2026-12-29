@@ -3,6 +3,7 @@ import { webglAvailable } from "./lead-map-heart";
 import { icon } from "./helpers";
 import { atlasLead } from "./lead-map-atlas";
 import type { MotionFrame } from "./lead-map-motion";
+import type { Perfusion } from "./coronary-case";
 import type { Profile, RhythmState } from "./rhythm-clock";
 import type { phaseLink } from "./lead-map-sync";
 
@@ -17,7 +18,8 @@ const credits = `<a href="./atlas/source.zip" download="MQ1995-visor-fuentes.zip
  * Send only presentation data and instantaneous chamber phases to the sandbox.
  * Keep the two engines' waveforms, generated events and measurements apart. */
 export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<typeof phaseLink>> | { profile: Profile },
-    changed: () => void) {
+    changed: () => void, initial?:Perfusion) {
+  let perfusion = initial;
   const dynamic = "profile" in link;
   const original = container.querySelector<HTMLElement>(".lm-native")!;
   const dialog = container.closest("dialog")!;
@@ -33,7 +35,8 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   container.append(holder,modes);
   const items = modes.querySelectorAll<HTMLButtonElement>("button");
   const abort = new AbortController();
-  let mode: Layer | "native" = "spaccato", ready = false, failed = false;
+  let mode: Layer | "native" = initial && initial.wall !== "diffuse" ? "intero" : "spaccato";
+  let ready = false, failed = false;
   let state: RhythmState | null = null, painted = false;
   let current: MotionFrame | null = null, lead: Lead = "II";
   let iframe: HTMLIFrameElement | null = null, last = "";
@@ -51,13 +54,13 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   function send() {
     if (!ready || mode === "native" || !iframe?.contentWindow || (dynamic && !state)) return;
     const t = dynamic ? state!.t : current ? link.time(current.index) : 0;
-    const key = [t,mode,lead].join("/");
+    const key = [t,mode,lead,perfusion?.artery,perfusion?.layer,perfusion?.reset].join("/");
     if (key === last) return;
     last = key;
     if (dynamic && state) {
       const {a,v,atrial,ventricular,pathway,av,branch,squeeze,kick} = state;
       iframe.contentWindow.postMessage({type:"mq:rhythm", mode, lead:atlasLead(lead),
-        t,a,v,atrial,ventricular,pathway,av,branch,squeeze,kick}, "*");
+        t,a,v,atrial,ventricular,pathway,av,branch,squeeze,kick,...(perfusion ? {perfusion} : {})}, "*");
       return;
     }
     iframe.contentWindow.postMessage({type:"mq:scene", t, mode, lead:atlasLead(lead)}, "*");
@@ -96,7 +99,7 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
     if (dynamic) params.set("perfil",link.profile);
     iframe = document.createElement("iframe");
     iframe.id = "lm-scene";
-    iframe.title = dynamic ? "Corazón de MQ1995 sincronizado con el ritmo del caso. Arrastra para girar." : "Corazón de MQ1995 ligado por fases. Arrastra para girar.";
+    iframe.title = perfusion ? "Mapa coronario de MQ1995 vinculado al ECG. Arrastra para girar." : dynamic ? "Corazón de MQ1995 sincronizado con el ritmo del caso. Arrastra para girar." : "Corazón de MQ1995 ligado por fases. Arrastra para girar.";
     iframe.setAttribute("sandbox","allow-scripts");
     iframe.referrerPolicy = "no-referrer";
     iframe.src = "./atlas/visor.html#" + params;
@@ -132,10 +135,17 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   updateLayer();
   return {
     get active() { return visible(); },
+    showPerfusion(next:Perfusion) {
+      perfusion = next;
+      send();
+    },
     get valves() { return visible() && mode === "valvole"; },
     get caption() {
-      if (visible()) return `<span>MQ1995 · ${dynamic ? "Propagación y movimiento ilustrativos" : mode === "valvole" ? "Mecánica ilustrativa" : "Animación por fases"}</span>${credits}`;
-      if (!failed && mode !== "native" && (!dynamic || state)) return `<span class="lm-loading-inline" role="status">Preparando el corte 3D…</span>`;
+      const inside=perfusion?.wall==="diffuse" && perfusion.layer==="wall";
+      if (inside && mode==="native" && !failed) return "<span>Subendocardio · Visible en Corte</span>";
+      if (inside && visible() && mode!=="spaccato") return `<span>MQ1995 · Subendocardio visible en Corte</span>${credits}`;
+      if (visible()) return `<span>MQ1995 · ${perfusion ? "Anatomía y movimiento ilustrativos" : dynamic ? "Propagación y movimiento ilustrativos" : mode === "valvole" ? "Mecánica ilustrativa" : "Animación por fases"}</span>${credits}`;
+      if (!failed && mode !== "native" && (!dynamic || state)) return `<span class="lm-loading-inline" role="status">Preparando ${perfusion ? "el mapa de MQ1995" : "el corte 3D"}…</span>`;
       return "";
     },
     update(frame:MotionFrame|null, selected:Lead, rhythm?:RhythmState) {

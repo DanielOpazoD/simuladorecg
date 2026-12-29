@@ -7,6 +7,8 @@ import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, mountReel, tria
 import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-lesson";
 import { thoraxSvg } from "./lead-map-thorax";
 
+import { coronaryCase } from "./coronary-case";
+import { mountCoronary } from "./coronary-view";
 import { phaseLink } from "./lead-map-sync";
 import { rhythmClock, type RhythmState } from "./rhythm-clock";
 import { rhythmCase } from "./rhythm-reading";
@@ -42,23 +44,26 @@ function challengeHtml(card: Challenge, answer?: number) {
 export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string,
     entry: { lead?: Lead; pair?: Lead; time?: number; focus?: "before"|"after"|"j" } = {}) {
   const data = leadMapData(c, signal, measurement, beat, entry.time);
-  const clock = rhythmCase(c) ? rhythmClock(c,signal) : null;
-  let sequence = !!clock && (!entry.focus || !data.strip);
+  const territory = coronaryCase(c,signal,data.strip);
+  const hasRhythm = rhythmCase(c);
+  const clock = hasRhythm || territory ? rhythmClock(c,signal) : null;
+  let sequence = hasRhythm && !territory && (!entry.focus || !data.strip);
   const motion = data.strip ? leadMotion(c,signal,data.strip) : null;
   let view: View = "heart";
   const selected: Record<View,Lead> = { heart:"II", axis:"II", triangle:"II", chest:"V1" };
   let peer: Lead | undefined;
-  syncLead(entry.lead ?? "II");
+  syncLead(entry.lead ?? territory?.info.pair[0] ?? "II");
   peer = data.strip && entry.pair !== selected.heart ? entry.pair : undefined;
   let challenge: Challenge | null = null;
   let asking = false;
   const tabBar = ids.map(id => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
     aria-controls="lm-panel" tabindex="${id === view ? 0 : -1}" aria-selected="${id === view}">
     ${icon(views[id].symbol)}${views[id].label}</button>`).join("");
-  openDialog(`${icon("compass")}${clock ? "Explorar el ritmo" : "Explorar el latido"}`,
+  openDialog(`${icon("compass")}${territory ? "Mapa coronario" : clock ? "Explorar el ritmo" : "Explorar el latido"}`,
     `<section id="lead-map"><div class="lm-tabs" role="tablist" aria-label="Vistas del latido">${tabBar}</div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
       <figure class="lm-diagram">
+        ${territory ? '<div class="co-key" hidden></div>' : ""}
         <div class="lm-anatomy"><div class="lm-native"><canvas class="lm-heart" tabindex="0" aria-label="Corazón en tres dimensiones. Arrastra o usa las flechas para girar."></canvas>
           <div class="lm-orbit"><span class="lm-heart-hint">Cargando anatomía…</span><button type="button" aria-label="Centrar corazón" title="Centrar corazón" data-heart-center>${icon("reset")}</button></div></div>
         </div>
@@ -81,7 +86,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const player = motion?.frames.length ? mountPlayer(get(".lm-player"), motion, paint) : null;
   const reelHost = get(".lm-reel");
   let reel: ReturnType<typeof mountReel> | null = null;
-  const rhythm = clock && mountRhythm(get(".rh-reading"),reelHost,c,signal,clock,entry.time,paintRhythm);
+  const rhythm = clock && hasRhythm ? mountRhythm(get(".rh-reading"),reelHost,c,signal,clock,entry.time,paintRhythm) : null;
   const inRhythm = () => view === "heart" && sequence && !!rhythm;
   const link = clock ?? (data.strip && player ? phaseLink(c,signal,data.strip) : null);
   const scene = link && mountScene(anatomy,link,() => {
@@ -89,6 +94,10 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     heartCaption();
     if (!asking) lastPhase = "";
     paint(player?.current ?? null);
+  },territory?.initial);
+  const coronary = territory && data.strip && mountCoronary(map,territory,data.strip,next=>{
+    heart.setPerfusion(next);
+    scene?.showPerfusion(next);
   });
   const disposeAtlas = mountStudyAtlas(map, c, () => {
     player?.pause();
@@ -183,7 +192,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     if (wave && data.strip) moveCursor(wave,data.strip,lead,frame,other);
     reel?.move(frame);
     const phase = frame ? [frame.message,frame.atrial > 0,frame.index === data.strip?.qrsEnd].join("/") : "summary";
-    if (!asking && (phase !== lastPhase || other)) {
+    if (coronary && view === "heart") coronary.reflect(frame);
+    else if (!asking && (phase !== lastPhase || other)) {
       lastPhase = phase;
       explain(frame);
     }
@@ -228,6 +238,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     warning = [data.caution, c.view.cabrera && (lead === "aVR" || other === "aVR")
       ? "Aquí se muestra aVR convencional. En el papel de Cabrera aparece invertida (−aVR)." : null].filter(Boolean).join(" ");
     const active = inRhythm();
+    const showRegion = view === "heart" && !!territory;
+    player?.setLandmarks(showRegion && !active ? territory! : undefined);
     get(".rh-reading").hidden = !active;
     get(".lm-player").hidden = strip.hidden = note.hidden = active;
     if (rhythm && active) {
@@ -236,6 +248,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       const alert = [data.reversed && "Electrodos de los brazos invertidos.",
         c.view.cabrera && (lead === "aVR" || other === "aVR") && "aVR convencional. En Cabrera se muestra −aVR."].filter(Boolean).join(" ");
       rhythm.select(lead,other,alert);
+      coronary?.select(true,true,lead,other,alert);
       heartCaption();
       get("#lm-live").textContent = "Ritmo en "+lead+(other?" y "+other:"")+". "+alert;
       return;
@@ -245,6 +258,11 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     else if (!data.strip && reelHost) reelHost.replaceChildren();
     reel?.select(lead,other);
     strip.innerHTML = data.strip ? stripHtml(data.strip,lead,other) : "";
+    if (coronary && territory) {
+      const cautions=[territory.alert, c.view.cabrera && (lead === "aVR" || other === "aVR") && "aVR convencional. En Cabrera se muestra −aVR."].filter(Boolean).join(" ");
+      coronary.select(showRegion,false,lead,other,cautions);
+      if (showRegion && !player?.current && player) player.seek(territory.focus);
+    }
     lastPhase = "";
     paint(player?.current ?? null);
   }
@@ -258,7 +276,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       heartCaption();
       const compare = data.strip || inRhythm() ? `<button type="button" data-lm-compare aria-label="Comparar derivaciones" title="Comparar derivaciones" aria-pressed="${!!peer}">
         ${icon("compareLeads")}Comparar</button>` : "";
-      const scale = clock && player ? `<div class="rh-toggle" role="group" aria-label="Extensión de la tira">
+      const scale = rhythm && player ? `<div class="rh-toggle" role="group" aria-label="Extensión de la tira">
         <button type="button" data-rh-view="sequence" aria-pressed="${sequence}">Ritmo</button>
         <button type="button" data-rh-view="beat" aria-pressed="${!sequence}" title="Latido representativo del caso">Latido</button>
       </div>` : "";
@@ -340,7 +358,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       return;
     }
     if (target.closest("[data-lm-compare]") && (data.strip || inRhythm())) {
-      peer = peer ? undefined : suggestedPeer(selected.heart);
+      peer = peer ? undefined : territory?.peer(selected.heart) ?? suggestedPeer(selected.heart);
       render();
       get("[data-lm-compare]").focus({preventScroll:true});
       return;
@@ -386,7 +404,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   if (player && data.strip && motion) {
     const requested = entry.time === undefined ? -1 : Math.round((entry.time - data.strip.start) * data.strip.fs);
     const stop = motion.stops[entry.focus === "before" ? 0 : entry.focus === "after" ? 2 : 1] ?? motion.stops[1];
-    const target = entry.focus === "j" ? data.strip.qrsEnd : stop.index;
+    const target = entry.focus === "j" ? data.strip.qrsEnd : !entry.focus && territory ? territory.focus : stop.index;
     player.seek(requested >= 0 && requested < motion.frames.length ? requested : target);
   }
   dialog.scrollTop = 0;

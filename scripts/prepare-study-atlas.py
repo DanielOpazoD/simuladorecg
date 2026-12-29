@@ -36,6 +36,12 @@ los mapas de activación, la conducción y el movimiento de la malla a los event
 auriculares y ventriculares del simulador. Esta segunda escena excluye la dinámica
 valvular. En ambas se ocultan el ECG, el vector y los electrodos del ejemplo.
 
+En esta adaptación del 29 de diciembre de 2026 se incorporaron al visor
+capas opcionales del territorio miocárdico y el árbol coronario. El visor
+utiliza las superficies, los ejes y la deformación de MQ1995. Los sectores
+añadidos son orientativos. La selección de una arteria procede del caso o
+de una hipótesis didáctica y no demuestra una oclusión.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 
@@ -108,6 +114,31 @@ a 1 durante un PR vinculado y vale `null` en otro caso. El acortamiento
 auricular `kick` y ventricular `squeeze` va de 0 a 1, sin unidades clínicas.
 Los tipos de evento, vía y rama admitidos se enumeran en `validRhythm` en
 `public/atlas/visor.js`. Los focos y la deformación son ilustrativos.
+
+## Mostrar el territorio y la arteria
+
+La escena de ritmo admite el campo opcional `perfusion` en cada mensaje
+`mq:rhythm`. Se recomienda el modo `intero` para las arterias epicárdicas
+y `spaccato` para la capa subendocárdica. Por ejemplo, dentro del mensaje
+anterior se puede añadir el siguiente campo.
+
+```js
+perfusion: {{wall:"anterior", artery:"lad", layer:"both", phase:"acute", reset:0}}
+```
+
+- `wall` selecciona `anterior`, `inferior`, `lateral`, `posterior`,
+  `posterolateral`, `rv`, `diffuse` o `none`.
+- `artery` admite `lad` (descendente anterior), `rca` (coronaria derecha),
+  `lcx` (circunfleja) o `none`.
+- `layer` admite `wall`, `artery`, `both` u `off`.
+- `phase` admite `acute`, `chronic` o `risk`. El matiz o la intensidad
+  sirven para distinguir contextos docentes. No miden flujo ni extensión.
+- `reset` es un entero no negativo. Cámbialo para volver a orientar la cámara.
+
+La región está expresada en el sistema cardíaco de `src/model.js`. El color
+arterial se aplica a componentes de la malla `arterie` de `src/forme.dati.js`
+en la revisión indicada. Una versión diferente exige volver a identificar
+los componentes y contrastarlos con `src/etichette.dati.js`.
 
 Para actualizar la interfaz modifica `visor.js` o `visor.css` y ejecuta de
 nuevo ambos comandos. Para recompilar el motor de origen desde sus módulos,

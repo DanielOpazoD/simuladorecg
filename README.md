@@ -1,6 +1,12 @@
-# ECG Lab — v1.9.0
+# ECG Lab — v1.10.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Mapa coronario
+
+En los casos de isquemia e infarto, pulsa **Explorar → Caso**. El corazón muestra la pared de interés en ámbar y, cuando procede, la arteria en turquesa. Pulsa sus nombres para aislar las capas. **Comparar** conserva el instante y la escala de ambas derivaciones. **Punto J** y **J + 60** leen el ST del registro simulado.
+
+Prueba `?caso=inferior&explorar=III&comparar=aVL`, `?caso=inferior_lcx&explorar=V6&comparar=V2` o `?caso=posterior&explorar=V2`. La [guía del mapa](docs/mapa-coronario.md) distingue la arteria definida en el caso, las asociaciones posibles y los patrones sin vaso único.
 
 ## Explorar el ritmo
 

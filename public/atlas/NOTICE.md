@@ -16,6 +16,12 @@ los mapas de activación, la conducción y el movimiento de la malla a los event
 auriculares y ventriculares del simulador. Esta segunda escena excluye la dinámica
 valvular. En ambas se ocultan el ECG, el vector y los electrodos del ejemplo.
 
+En esta adaptación del 29 de diciembre de 2026 se incorporaron al visor
+capas opcionales del territorio miocárdico y el árbol coronario. El visor
+utiliza las superficies, los ejes y la deformación de MQ1995. Los sectores
+añadidos son orientativos. La selección de una arteria procede del caso o
+de una hipótesis didáctica y no demuestra una oclusión.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 

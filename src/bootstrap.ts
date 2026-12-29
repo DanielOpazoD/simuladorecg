@@ -6,5 +6,6 @@ import './ui/paper-first.css';
 import './ui/reading-dialogs.css';
 import './ui/lead-map.css';
 import "./ui/lead-map-focus.css";
+import "./ui/coronary-view.css";
 import { installAccessibility } from './ui/accessibility';
 installAccessibility();
