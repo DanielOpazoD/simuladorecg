@@ -54,6 +54,7 @@ export function installAccessibility() {
     const target = anchor && document.querySelector<HTMLElement>(anchor.hash);
     if (target) {
       e.preventDefault();
+      if (target.id === 'quick-adjust' && target.hidden) document.querySelector<HTMLButtonElement>('[data-action=adjust]')?.click();
       for (let disclosure = target.closest('details'); disclosure; disclosure = disclosure.parentElement?.closest('details') ?? null)
         disclosure.open = true;
       target.scrollIntoView({block:'start'});
@@ -180,7 +181,7 @@ export function installAccessibility() {
     const tab = (e.target as Element).closest<HTMLElement>('[role=tab]');
     if (!tab) return;
     const list = tab.closest('[role=tablist]');
-    const tabs = [...(list?.querySelectorAll<HTMLElement>('[role=tab]') ?? [])].filter(t => !t.matches(':disabled'));
+    const tabs = [...(list?.querySelectorAll<HTMLElement>('[role=tab]') ?? [])].filter(t => !t.matches(':disabled') && !t.hidden);
     const index = tabDestination(e.key,tabs.indexOf(tab),tabs.length);
     if (index !== null) {
       e.preventDefault();e.stopPropagation();

@@ -9,6 +9,9 @@ import { readingOverlay } from "./ui/reading-overlay";
 import { renderAutomaticIntervals } from "./ui/automatic-intervals";
 import { echoFromQuery } from "./ui/echo-view";
 import { motionFromQuery } from "./ui/wall-motion";
+import { coronaryPlan, coronaryCase } from "./ui/coronary-case";
+import { echoPlane } from "./ui/echo-planes";
+import { leadMapData } from "./ui/lead-map-data";
 import { openLeadMap } from "./ui/lead-map";
 import { mountLeadExplorer, type LensMode } from "./ui/lead-explorer";
 import { presetTitle } from "./presets/nomenclature";
@@ -22,6 +25,7 @@ import { adjustmentFeedback, adjustmentSnapshot, isAdjustmentKey, type Adjustmen
 import { mountReadingLesson } from "./ui/reading-lesson";
 import { quickAdjustHtml, syncQuickAdjust } from "./ui/quick-adjust";
 import { descriptionInfoHtml, descriptionInfoTitle } from "./ui/description-info";
+import { acquiredModelAxis } from "./ui/acquired-model-axis";
 import { concealMetricCards, modelMetricCards } from "./ui/metric-cards";
 import { defaultZoomLead, mountStZoom, stZoomHtml } from "./ui/st-zoom";
 import { mountStDistribution, stDistributionHtml } from "./ui/st-distribution";
@@ -48,7 +52,7 @@ import { CaliperEditor } from "./ui/caliper-editor";
 import { initialCaliper, placeCaliper, moveCaliper, segmentIndexAt, sheetPoint } from "./render/caliper-geometry";
 import { practiceFeedback, type PracticeId } from "./ui/practice-feedback";
 import { createPractice, answerPractice, type PracticeState } from "./ui/practice-session";
-import { practicePanelHtml } from "./ui/practice-panel";
+import { practicePanelHtml, practiceLead } from "./ui/practice-panel";
 import { changeCase, isCaseControlKey, controlValue, keepsPractice, withInterfaceView } from "./ui/case-state";
 import { representativeBeat } from "./ui/beat-selection";
 import { measurementsOverview, basicMetricsHtml } from "./ui/measurements-overview";
@@ -81,6 +85,9 @@ import {
   savedCaseState,
   savedCaseAt,
 } from "./ui/persistence";
+
+import "./ui/study.css";
+import "./ui/study-map.css";
 
 const $ = <T extends Element = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -138,25 +145,40 @@ try {
 }
 applyTheme(readTheme());
 const root = $("#app");
-root.innerHTML = `<header class="topbar"><a class="brand" href="#" aria-label="ECG Lab, inicio">${icon("pulse")}<span>ECG<span class="brand-light">lab</span></span></a><nav aria-label="Herramientas"><button class="btn mobile-cases" data-action="catalog">${icon("menu")}<span>Casos</span></button><button class="btn map-opener" type="button" data-action="lead-map" aria-haspopup="dialog" aria-label="Explorar el latido y las derivaciones" title="Corazón 3D y mapa de derivaciones" disabled>${icon("compass")}<span>Explorar</span></button>${btn("quiz", "Practicar", "quiz")}${btn("export", "Exportar", "download")}${btn("theme", "Tema", "sun", "icon-button")}</nav></header>
- <div class="app-layout"><aside class="sidebar" id="catalog"><div class="sidebar-head"><h2 class="sr-only">Biblioteca de patrones</h2><button class="text-button" data-action="catalog-index" aria-controls="catalog-families">Casos</button><span id="catalog-family-title"></span>${btn("close-catalog", "Cerrar", "close", "mobile-cases icon-button")}</div><nav id="catalog-families" class="catalog-families" aria-label="Familias de ECG"></nav><div class="catalog-result-bar"><span id="catalog-count" role="status" aria-live="polite"></span><button type="button" class="catalog-clear" data-action="clear-search" hidden>Limpiar filtros</button></div><div id="case-list" class="case-list"></div><label class="search-box">${icon("search")}<input id="case-search" type="search" placeholder="Buscar ECG…" aria-label="Buscar caso"/></label></aside>
- <main class="workspace"><section class="case-heading"><div><div class="case-category sr-only" id="case-category">RITMOS</div><div class="case-title-row"><h1 id="case-title">Ritmo sinusal</h1><button type="button" class="btn icon-button case-reset" data-action="reset" aria-label="Reiniciar ECG" title="Reiniciar ECG">${icon("reset")}</button></div><p id="case-variant-title" class="case-variant-title" hidden></p></div></section>
- <div class="case-summary-row"><section id="diagnosis-navigation" class="diagnosis-navigation" aria-label="Variantes del patrón" hidden></section>
- <div class="heading-tools"><section id="metrics" class="metrics" aria-label="Valores del modelo que generó el ECG"><div class="loading-metrics">Generando señal…</div></section></div></div><div class="ecg-workbench"><div id="diagnosis-content">
- <section class="trace-panel" aria-label="Trazado electrocardiográfico"><div class="trace-toolbar"><div class="trace-tools">${btn("automatic", "Medir automáticamente", "intervals")}${btn("caliper", "Medir", "ruler")}${btn("lens-st", "Punto J / ST", "jpoint")}${btn("compare", "Comparar", "strip")}${btn("pause", "Congelar", "pause")}<details class="paper-menu"><summary class="btn" data-action="paper" aria-label="Vista" title="Vista">${icon("settings")}<span>Vista</span>${icon("chevron")}</summary><div class="view-options"><div class="view-tabs" role="tablist" aria-label="Vista del ECG"><button role="tab" data-mode="paper" aria-selected="true">${icon("grid")}12 derivaciones</button><button role="tab" data-mode="monitor" aria-selected="false">${icon("monitor")}Monitor</button></div><div class="scale-toolbar" id="scale-toolbar"></div></div></details><div class="paper-zoom-controls" role="group" aria-label="Zoom del ECG"><button type="button" class="btn" data-action="zoom-out" aria-label="Reducir zoom" title="Reducir zoom">−</button><button type="button" class="btn zoom-value" data-action="zoom-reset" title="Restablecer al 100 %">100 %</button><button type="button" class="btn" data-action="zoom-in" aria-label="Ampliar zoom" title="Ampliar zoom">+</button></div></div></div>
- <div id="quiz-panel" hidden></div><div class="monitor-vitals" id="monitor-vitals" hidden><div><span>FRECUENCIA VENTRICULAR</span><strong id="monitor-rate">72</strong><small id="monitor-rate-note">No estimable</small></div><div class="monitor-controls">${btn("sound", "Sonido", "volume")}<span id="monitor-state">REPRODUCCIÓN</span></div></div>
- <p class="sr-only" id="trace-context" hidden></p><div class="canvas-scroll" id="canvas-wrap"><canvas id="ecg" tabindex="0" aria-describedby="trace-context trace-keyboard-help" role="img" aria-label="ECG sintético de 12 derivaciones"></canvas><div class="signal-loading" id="signal-loading" aria-live="polite">Calculando señal…</div></div><p id="trace-calibration" class="trace-calibration"></p>
+let adjustOpen = false;
+root.innerHTML = `<header class="topbar"><a class="brand" href="#" aria-label="ECG Lab, inicio">${icon("pulse")}<span>ECG<span class="brand-light">lab</span></span></a>
+ <nav aria-label="Modo de estudio">
+   ${btn("read", "Leer", "book")}
+   <button class="btn map-opener" type="button" data-action="lead-map" aria-haspopup="dialog" title="Explorar el corazón y las derivaciones" disabled>${icon("compass")}<span>Explorar</span></button>
+   ${btn("practice", "Practicar", "quiz")}
+ </nav>
+ <details class="study-menu utilities">
+   <summary class="btn" aria-label="Más opciones" title="Más opciones"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="4" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="20" cy="12" r="1.75"/></svg></summary>
+   <div>${btn("export", "Exportar y guardar", "download")}${btn("theme", "Tema oscuro", "sun")}${btn("about", "Información y fuentes", "info")}</div>
+ </details></header>
+ <div class="app-layout"><aside class="sidebar" id="catalog"><div class="sidebar-head"><h2 class="sr-only">Biblioteca de patrones</h2><button class="text-button" data-action="catalog-index" aria-controls="catalog-families">Casos</button><span id="catalog-family-title"></span>${btn("close-catalog", "Cerrar", "close", "mobile-cases icon-button")}</div><label class="search-box">${icon("search")}<input id="case-search" type="search" placeholder="Buscar ECG…" aria-label="Buscar caso"/></label><nav id="catalog-families" class="catalog-families" aria-label="Familias de ECG"></nav><div class="catalog-result-bar"><span id="catalog-count" role="status" aria-live="polite"></span><button type="button" class="catalog-clear" data-action="clear-search" hidden>Limpiar filtros</button></div><div id="case-list" class="case-list"></div></aside>
+ <main class="workspace"><section class="case-heading"><div><div class="case-category sr-only" id="case-category">RITMOS</div><div class="case-title-row">${btn("catalog","Casos","menu","mobile-cases")}<h1 id="case-title" tabindex="-1">Ritmo sinusal</h1><button type="button" class="btn icon-button case-reset" data-action="reset" aria-label="Reiniciar ECG" title="Reiniciar ECG">${icon("reset")}</button></div><p id="case-variant-title" class="case-variant-title" hidden></p></div></section>
+ <div class="case-summary-row"><p id="case-prompt" hidden></p><section id="diagnosis-navigation" class="diagnosis-navigation" aria-label="Variantes del patrón" hidden></section>
+ <div class="heading-tools"><span class="model-label">Modelo</span><section id="metrics" class="metrics" aria-label="Valores del modelo que generó el ECG"><div class="loading-metrics">Generando señal…</div></section></div></div><div class="ecg-workbench"><div id="diagnosis-content">
+ <section class="trace-panel" aria-label="Trazado electrocardiográfico"><div class="trace-toolbar"><div class="trace-tools">
+   <details class="study-menu measurements">
+     <summary class="btn" title="Medir">${icon("ruler")}<span>Medir</span>${icon("chevron")}</summary>
+     <div>${btn("automatic", "Ver intervalos", "intervals")}${btn("caliper", "Medir a mano", "ruler")}${btn("lens-st", "Punto J y ST", "jpoint")}</div>
+   </details>
+   ${btn("compare", "Comparar", "strip")}<button type="button" class="btn" data-action="adjust" aria-expanded="false" aria-controls="quick-adjust">${icon("settings")}<span>Ajustar</span></button>${btn("pause", "Congelar", "pause")}<details class="paper-menu"><summary class="btn" data-action="paper" aria-label="Vista" title="Vista">${icon("grid")}<span>Vista</span>${icon("chevron")}</summary><div class="view-options"><div class="view-tabs" role="tablist" aria-label="Vista del ECG"><button role="tab" data-mode="paper" aria-selected="true">${icon("grid")}12 derivaciones</button><button role="tab" data-mode="monitor" aria-selected="false">${icon("monitor")}Monitor</button></div><div class="scale-toolbar" id="scale-toolbar"></div></div></details><div class="paper-zoom-controls" role="group" aria-label="Zoom del ECG"><button type="button" class="btn" data-action="zoom-out" aria-label="Reducir zoom" title="Reducir zoom">−</button><button type="button" class="btn zoom-value" data-action="zoom-reset" title="Restablecer al 100 %">100 %</button><button type="button" class="btn" data-action="zoom-in" aria-label="Ampliar zoom" title="Ampliar zoom">+</button></div></div></div>
+ <div class="monitor-vitals" id="monitor-vitals" hidden><div><span>FRECUENCIA VENTRICULAR</span><strong id="monitor-rate">72</strong><small id="monitor-rate-note">No estimable</small></div><div class="monitor-controls">${btn("sound", "Sonido", "volume")}<span id="monitor-state">REPRODUCCIÓN</span></div></div>
+ <p class="sr-only" id="trace-context" hidden></p><div class="paper-jump" hidden><button type="button" data-action="jump-lead"></button><button type="button" data-action="sheet-start">Inicio de la hoja</button></div>
+ <div class="canvas-scroll" id="canvas-wrap"><canvas id="ecg" tabindex="0" aria-describedby="trace-context trace-keyboard-help" role="img" aria-label="ECG sintético de 12 derivaciones"></canvas><div class="signal-loading" id="signal-loading" aria-live="polite">Calculando señal…</div></div><p id="trace-calibration" class="trace-calibration"></p>
  <div id="caliper-editor" class="caliper-editor" hidden></div><div id="measurement-readout" class="caliper-readout" hidden><output id="measurement-values" role="status" aria-live="polite" aria-atomic="true"></output><button type="button" data-action="clear-caliper">Limpiar</button></div><p id="trace-keyboard-help" class="sr-only">Con foco en el trazado: M y P cambian la vista; V y G, la escala; C activa los calibres y espacio congela el monitor. Con calibres, las flechas mueven el extremo seleccionado; Mayús mueve diez pasos. Con zoom, arrastra el papel o usa las flechas para desplazarte; con calibres activos, el arrastre mide. Pulsa ? para abrir la ayuda de atajos.</p></section>
- </div><aside id="quick-adjust" aria-label="Ajustar ECG" hidden></aside></div>
- <section class="reading-guide" aria-labelledby="finding-title"><div class="guide-main"><h2 id="finding-title">Qué observar</h2><p id="case-subtitle" class="guide-lead">Activación auricular sinusal seguida de conducción AV 1:1.</p><ul id="findings"></ul><section id="reading-details" aria-label="Lectura del ECG"><p id="reading-education" class="reading-education" hidden></p><div class="reading-detail-content"><div id="structured-description"></div><div id="omi-sheet"></div></div><section id="reading-lesson" aria-label="Mecanismo del ECG" hidden></section></section></div></section>
- <footer class="workspace-footer"><button class="text-button information-button" data-action="about" aria-label="Información y fuentes" title="Información y fuentes">${icon("info")}</button></footer></main></div>
+ <div id="quiz-panel" hidden></div></div><aside id="quick-adjust" aria-label="Ajustar ECG" hidden></aside></div>
+ <section class="reading-guide" aria-labelledby="finding-title"><div class="guide-main"><h2 id="finding-title">Qué ves</h2><ul id="findings"></ul>
+ <h3 id="meaning-title">Qué significa</h3><p id="meaning"></p>
+ <section id="reading-details" aria-label="Lectura del ECG"><h3 id="check-title">Qué comprobar</h3><p id="case-subtitle" class="guide-lead"></p><p id="reading-education" class="reading-education" hidden></p><section id="reading-lesson" aria-label="Mecanismo del ECG" hidden></section>
+ <details class="reading-more"><summary>Lectura detallada</summary><div class="reading-detail-content"><div id="structured-description"></div><div id="omi-sheet"></div></div></details></section></div></section>
+</main></div>
  <dialog id="dialog"><div id="dialog-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div><input type="file" id="file-input" accept=".json,application/json" hidden/>`;
 
 const variantNavigation = new VariantNavigation($("#diagnosis-navigation"), $("#diagnosis-content"));
-// Stable, short desktop labels; accessible action names still describe on/off state.
-for (const [action,label] of Object.entries({automatic:"Intervalos",caliper:"Medir","lens-st":"J/ST",compare:"Comparar"})) {
-  $(`.trace-tools > [data-action="${action}"]`).insertAdjacentHTML("beforeend", `<span class="tool-label" aria-hidden="true">${label}</span>`);
-}
 $("#canvas-wrap").insertAdjacentHTML("beforeend", '<div id="reading-overlay" hidden></div><div id="automatic-overlay" hidden></div>');
 $("#canvas-wrap").insertAdjacentHTML("beforebegin", '<div class="finding-focus-slot"><div id="finding-focus" hidden><div><strong></strong><p role="status" aria-live="polite"></p></div><button type="button" class="btn" data-action="clear-finding" aria-label="Quitar explicación">Cerrar</button></div></div>');
 // Read the result next to the paper, before the optional precision fields.
@@ -188,14 +210,23 @@ function currentPreset() {
 /** Browsing a family is independent of the currently displayed ECG. */
 let activeCatalogFamily = "";
 let catalogIndexOpen = false;
-// The paper menu closes on a click outside it or on Escape.
-document.addEventListener("click", (e) => {
-  const menu = document.querySelector<HTMLDetailsElement>(".paper-menu[open]");
-  if (menu && !menu.contains(e.target as Node)) menu.open = false;
+// Native disclosures share dismissal and keyboard behavior. Keep Vista open for editing.
+function openMenus() {
+  return document.querySelectorAll<HTMLDetailsElement>(".paper-menu[open], .study-menu[open]");
+}
+document.addEventListener("click", e => {
+  const target = e.target as Element;
+  for (const menu of openMenus()) {
+    if (!menu.contains(target)) menu.open = false;
+    else if (menu.classList.contains("study-menu") && target.closest("button")) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus({preventScroll:true});
+    }
+  }
 });
-document.addEventListener("keydown", (e) => {
-  const menu = document.querySelector<HTMLDetailsElement>(".paper-menu[open]");
-  if (e.key === "Escape" && menu) { menu.open = false; menu.querySelector("summary")?.focus(); }
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  for (const menu of openMenus()) { menu.open = false; menu.querySelector("summary")?.focus(); }
 });
 function renderCatalog() {
   const view = catalogView(PRESETS, search, group, currentPreset()?.id, activeCatalogFamily);
@@ -226,14 +257,27 @@ function renderReadingLesson() {
   disposeReadingLesson?.(); disposeReadingLesson = null;
   host.replaceChildren(); host.hidden = true; readingLessonSignal = null; readingLessonKey = "";
   if (!ready || !signal) return;
-  // The lesson reports its kind while the host is still empty: the AV ladder keeps its place before
-  // the table and the contraction scheme follows the electrical sheet. A compatible re-render never gets here.
-  const content = $(".reading-detail-content");
-  disposeReadingLesson = mountReadingLesson(host, c, signal, kind => {
-    if (kind === "av") { if (host.nextElementSibling !== content) content.before(host); }
-    else if (host.previousElementSibling !== content) content.after(host);
-  });
+  const entry = echoEntry();
+  if (entry) {
+    host.dataset.kind = "integrated";
+    host.hidden = false;
+    host.innerHTML = `<button type="button" class="btn" data-action="wall-echo" aria-haspopup="dialog">
+      ${icon("echo")}Ver ${entry.lead} en corazón y eco ${icon("chevron")}</button>
+      <span>La contracción es ilustrativa. El ECG por sí solo no determina su intensidad.</span>`;
+  } else {
+    // Retain the conduction ladder and the schematic fallback for compatible cases.
+    disposeReadingLesson = mountReadingLesson(host, c, signal);
+  }
   readingLessonSignal = signal; readingLessonKey = key;
+}
+function echoEntry() {
+  const signal = session.signal;
+  if (!session.canExport || !signal || !coronaryPlan(c) || (quiz && !quiz.answer)) return;
+  const strip = leadMapData(c, signal, session.measurement, session.selectedBeat).strip;
+  const map = coronaryCase(c, signal, strip);
+  if (!map?.initial.motion) return;
+  const plane = echoPlane(map.info.wall, "A2C");
+  if (plane) return {lead:map.info.pair[0], echo:plane.preferred, example:map.initial.motion};
 }
 function renderDescription() {
   const concealed = quiz && !quiz.answer;
@@ -247,8 +291,15 @@ function renderDescription() {
   const feedback = !concealed && description && session.canExport && session.signal ? adjustmentText : null;
   $("#structured-description").innerHTML = description && session.signal ? briefReadingHtml(description, feedback ? [] : detail?.coversRows ?? []) : "";
   const education = $("#reading-education");
-  education.textContent = feedback ?? detail?.text ?? "";
+  const plan = !c.artifacts.reversed && description ? coronaryPlan(c) : null;
+  education.textContent = feedback ?? (plan ? plan.context : detail?.text) ?? "";
+  if (plan && !feedback && detail?.text) {
+    const detailNote = document.createElement("p");
+    detailNote.textContent = detail.text;
+    $("#structured-description").prepend(detailNote);
+  }
   education.hidden = !education.textContent;
+  $("#check-title").hidden = education.hidden && $("#case-subtitle").hidden;
   $("#reading-details").hidden = !description;
   renderReadingLesson();
 }
@@ -272,23 +323,17 @@ function renderInfo() {
   $("#case-category").textContent = concealed
     ? "PRÁCTICA"
     : shownPreset ? familyLabel(catalogGroup(shownPreset)) : "Caso personalizado";
-  $("#case-subtitle").textContent = concealed
-    ? "Identifica el patrón. Puedes cambiar la vista y utilizar los calibres."
-    : reading.subtitle;
-  $("#case-subtitle").hidden = !concealed && !c.artifacts.reversed;
-  $("#finding-title").textContent = concealed
-    ? "Análisis sistemático"
-    : "Qué observar";
-  $("#findings").innerHTML = (
-    concealed
-      ? [
-          "Frecuencia y regularidad",
-          "Actividad auricular y relación AV",
-          "QRS, eje y repolarización",
-        ]
-      : reading.findings
-  )
-    .map((f) => `<li>${!concealed && !c.artifacts.reversed && session.canExport && findingTarget(f) ? `<button type="button" class="finding-button" data-finding="${esc(f)}" aria-pressed="${activeFinding === f}" aria-controls="finding-focus">${esc(f)}</button>` : esc(f)}</li>`)
+  const plan = !concealed && !c.artifacts.reversed ? coronaryPlan(c) : null;
+  const prompt = $("#case-prompt");
+  prompt.hidden = !plan || grouped || !!quiz;
+  prompt.textContent = plan && !prompt.hidden ? `Compara ${plan.focus === "qrs" ? "el QRS" : plan.focus === "t" ? "la onda T" : "el ST"} en ${plan.pair[0]} y ${plan.pair[1]}.` : "";
+  $("#meaning").textContent = concealed ? "" : reading.subtitle;
+  $("#meaning-title").hidden = !$("#meaning").textContent;
+  $("#case-subtitle").textContent = plan?.teaching ?? "";
+  $("#case-subtitle").hidden = !!concealed || !$("#case-subtitle").textContent;
+
+  $("#findings").innerHTML = concealed ? "" : reading.findings
+    .map(f => `<li>${!c.artifacts.reversed && session.canExport && findingTarget(f) ? `<button type="button" class="finding-button" data-finding="${esc(f)}" aria-pressed="${activeFinding === f}" aria-controls="finding-focus">${esc(f)}</button>` : esc(f)}</li>`)
     .join("");
   // OMI families (A3): case sheet with expert notes and support; and, for any case,
   // the structured description read from the trace shown.
@@ -301,7 +346,18 @@ function renderInfo() {
   resetButton.disabled = !customExploration && !!explorationOrigin;
   $<HTMLButtonElement>('[data-action="export"]').disabled = !!concealed;
   syncQuickControls();
-  $("#catalog").classList.toggle("quiz-concealed", !!concealed);
+  root.dataset.study = quiz ? "practice" : "read";
+  $("#catalog").classList.toggle("quiz-concealed", !!quiz);
+  $("#catalog").hidden = !!quiz;
+  $('[data-action="catalog"]').hidden = !!quiz;
+  $('[data-action="export"]').hidden = !!concealed;
+  $(".case-summary-row").hidden = !!concealed;
+  $(".reading-guide").hidden = !!quiz;
+  for (const action of ["read","practice"]) {
+    const button = $(`.topbar [data-action="${action}"]`);
+    if (action === root.dataset.study) button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  }
 }
 function renderMetrics() {
   if (!session.signal || !session.measurement) return;
@@ -319,7 +375,7 @@ function renderQuickControls() {
   const focused = active && host.contains(active)
     ? { key: active.dataset.key, number: active.dataset.quickNumber } : null;
   host.innerHTML = quiz && !quiz.answer ? '' : quickAdjustHtml(c);
-  host.hidden = !host.childElementCount;
+  syncAdjustmentVisibility();
   if (focused) {
     const field = focused.number
       ? host.querySelector<HTMLInputElement>(`[data-quick-number="${focused.number}"]`)
@@ -327,11 +383,28 @@ function renderQuickControls() {
     if (field && !field.disabled && !field.closest('[hidden]')) field.focus({preventScroll: true});
   }
 }
+function syncAdjustmentVisibility() {
+  const host = $("#quick-adjust"), trigger = $('[data-action="adjust"]');
+  trigger.hidden = !host.childElementCount || !!quiz;
+  host.hidden = !adjustOpen || trigger.hidden;
+  trigger.setAttribute("aria-expanded", String(!host.hidden));
+  const note = host.querySelector<HTMLElement>(".qa-note");
+  if (note && !host.hidden) {
+    const axis = session.signal && session.canExport ? acquiredModelAxis(c,session.signal) : null;
+    const result = axis?.displayed == null ? null : Math.round(axis.displayed);
+    const differs = result != null && !axis?.reversed && result !== Math.round(c.axis)
+      && !host.querySelector<HTMLElement>("[data-qa-field=axis]")?.hidden;
+    note.textContent = differs
+      ? `El eje objetivo orienta la generación del QRS. La forma resultante da un eje de ${result}° en este modelo.`
+      : "Los valores solicitados pueden diferir del resultado del modelo.";
+  }
+}
 function syncQuickControls() {
   const host = $("#quick-adjust");
-  if (quiz && !quiz.answer) { host.replaceChildren(); host.hidden = true; return; }
-  if (!host.childElementCount) renderQuickControls();
+  if (quiz && !quiz.answer) host.replaceChildren();
+  else if (!host.childElementCount) renderQuickControls();
   else syncQuickAdjust(host, c);
+  syncAdjustmentVisibility();
 }
 /** The quick controls next to the paper and the Vista toolbar are the only editors. */
 function renderControls() {
@@ -417,9 +490,11 @@ function syncTraceTools() {
   const practice = !!quiz && !quiz.answer;
   const map = $<HTMLButtonElement>('[data-action="lead-map"]');
   map.disabled = !ready || practice;
-  map.hidden = practice;
+  map.hidden = false;
+  map.title = practice ? "Disponible al responder" : "Explorar el corazón y las derivaciones";
   const auto = $<HTMLButtonElement>('[data-action="automatic"]');
-  auto.disabled = !ready || !paper || practice;
+  auto.hidden = !paper || practice;
+  auto.disabled = !ready || auto.hidden;
   auto.setAttribute("aria-pressed", String(automaticOn && !auto.disabled));
   auto.setAttribute("aria-label", automaticOn && !auto.disabled ? "Ocultar intervalos automáticos" : "Medir automáticamente");
   auto.classList.toggle("active", automaticOn && !auto.disabled);
@@ -436,7 +511,7 @@ function syncTraceTools() {
   compare.hidden = practice;
   const st = $<HTMLButtonElement>('[data-action="lens-st"]');
   st.disabled = !paper || !ready || practice || !session.signal?.events.beats.some(b => b.qrs !== undefined);
-  st.hidden = practice;
+  st.hidden = !paper || practice;
   st.title = "J del modelo. ST: media de los primeros 10 ms respecto de la ventana pre-QRS (−40 a −20 ms); mm equivalentes a 10 mm/mV. No es una delimitación clínica independiente.";
   st.setAttribute("aria-pressed", String(ready && paper && !practice && stHighlight));
   st.classList.toggle("active", ready && paper && !practice && stHighlight);
@@ -445,8 +520,11 @@ function syncTraceTools() {
   $('[data-action="theme"]').setAttribute("aria-pressed", String(currentTheme() === "dark"));
   const caliperButton = $<HTMLButtonElement>('[data-action="caliper"]');
   caliperButton.disabled = monitorMode || !ready;
+  $(".measurements").hidden = monitorMode;
+  $(".measurements summary").classList.toggle("active", measuring || (paper && !practice && (automaticOn || stHighlight)));
+  auto.querySelector("span")!.textContent = automaticOn ? "Ocultar intervalos" : "Ver intervalos";
   caliperButton.hidden = false;
-  const caliperLabel = measuring ? 'Ocultar medición' : caliper ? 'Mostrar medición' : 'Medir';
+  const caliperLabel = measuring ? 'Ocultar medición' : caliper ? 'Mostrar medición' : 'Medir a mano';
   caliperButton.querySelector('span')!.textContent = caliperLabel;
   caliperButton.setAttribute('aria-label', caliperLabel);
   caliperButton.classList.toggle("active", measuring);
@@ -564,6 +642,7 @@ function invalidateSignal() {
     pendingPaperAnchor = capturePaperAnchor(layout, wrap.scrollLeft - $("#ecg").offsetLeft, wrap.scrollTop, wrap.clientWidth, wrap.clientHeight);
   }
   session.invalidate();
+  syncAdjustmentVisibility();
   renderDescription();
   renderQuiz();
   showUnavailableSignal("Calculando señal…");
@@ -580,6 +659,13 @@ const syncTraceOverflow = () => {
   const wrap = $("#canvas-wrap");
   const more = wrap.scrollWidth > wrap.clientWidth + 2;
   wrap.toggleAttribute("data-more-right", wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2);
+  const target = studyLead();
+  const jump = $(".paper-jump");
+  jump.hidden = !target || !layout || c.view.mode !== "paper" || !more;
+  if (!jump.hidden) {
+    $('[data-action="jump-lead"]').textContent = `Ir a ${target}`;
+    $<HTMLButtonElement>('[data-action="sheet-start"]').disabled = wrap.scrollLeft < 1 && wrap.scrollTop < 1;
+  }
   const context = $("#trace-context");
   context.hidden = !layout || c.view.mode === "monitor";
   if (layout && c.view.mode !== "monitor") {
@@ -588,6 +674,31 @@ const syncTraceOverflow = () => {
     context.textContent = `${leads} · ${c.view.speed} mm/s · ${c.view.gain} mm/mV${c.view.chestGain !== c.view.gain ? ` (precordiales ${c.view.chestGain})` : ""} · ${timing}${more ? c.view.mode === "paper" ? " · Desplaza para ver más derivaciones." : " · Desplaza para recorrer el trazado." : ""}`;
   }
 };
+function studyLead() {
+  if ((quiz && !quiz.answer) || !session.canExport || c.artifacts.reversed) return;
+  const plan = coronaryPlan(c);
+  if (plan) return plan.pair[0];
+  if (quiz?.answer) return practiceLead(quiz.preset.id as PracticeId);
+}
+function jumpToLead() {
+  const lead = studyLead();
+  if (!lead) return;
+  if (c.view.mode !== "paper") {
+    c.view.mode = "paper"; caliper = null; pendingPaperAnchor = null;
+    session.changeMode("paper"); renderScales(); draw();
+  }
+  const segment = layout?.segments.find(s => s.lead === lead);
+  const wrap = $("#canvas-wrap"), canvas = $("#ecg");
+  if (!segment || !layout) return;
+  const px = layout.pxPerMm;
+  const left = canvas.offsetLeft + segment.x * px;
+  const top = canvas.offsetTop + segment.baseline * px;
+  wrap.scrollTo({left: left - 12, top: top - wrap.clientHeight / 2, behavior:"instant"});
+  canvas.focus({preventScroll:true});
+  const label = $("#reading-overlay").querySelectorAll<HTMLElement>("[data-reading-segment]")[layout.segments.indexOf(segment)];
+  (label ?? wrap).scrollIntoView({block:"center", inline:"nearest", behavior:"instant"});
+  if (label && !label.matches(":disabled")) label.focus({preventScroll:true});
+}
 function setPaperZoom(next: number) {
   if (!session.canExport || c.view.mode !== "paper") return;
   const wrap = $("#canvas-wrap"), left = wrap.scrollLeft, top = wrap.scrollTop;
@@ -771,6 +882,7 @@ function selectPreset(id: string) {
   if (same && session.canExport && !quiz) {
     renderCatalog(); $("#catalog").classList.remove("open"); return;
   }
+  $(".reading-more").removeAttribute("open");
   clearAdjustmentContext();
   c = next;
   explorationOrigin=createExplorationOrigin(p,c);
@@ -975,18 +1087,29 @@ function renderQuiz() {
   renderMetrics();
   const panel = $("#quiz-panel");
   panel.hidden = !quiz;
-  if (!quiz) return;
+  if (!quiz) { panel.replaceChildren(); return; }
   const q = quiz, feedback = q.answer ? practiceFeedback(q.preset.id as PracticeId, c, session.signal, session.measurement) : null;
   panel.innerHTML = practicePanelHtml(q, session.canExport, feedback);
 }
 function startQuiz() {
-  const rng = new Uint32Array(2);
+  adjustOpen = false;
+  automaticOn = stHighlight = false;
+  const rng = new Uint32Array(5);
   crypto.getRandomValues(rng);
   quiz = createPractice(Array.from(rng));
+  const choices = quiz.choices;
+  for (let i = choices.length - 1; i > 0; --i) {
+    const j = rng[i+1] % (i+1);
+    [choices[i], choices[j]] = [choices[j], choices[i]];
+  }
   selectPreset(quiz.preset.id);
+  // A fresh exercise starts at the origin, even after jumping to a precordial lead.
+  pendingPaperAnchor = null;
   renderQuiz();
   renderInfo();
-  $("#quiz-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("#case-title").focus({preventScroll:true});
+  $("#canvas-wrap").scrollTo({left:0, top:0, behavior:"instant"});
+  window.scrollTo(0,0);
 }
 function leavePractice() {
   const wasActive = quiz !== null;
@@ -1063,6 +1186,38 @@ async function openComparison() {
   } catch { if (opened || isCurrent()) toast("No se pudo abrir la comparación. Inténtalo de nuevo."); }
 }
 const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
+  read: () => {
+    if (quiz) { clearAdjustmentContext(); leavePractice(); renderInfo(); draw(); }
+    $("#case-title").focus({preventScroll:true});
+    window.scrollTo(0,0);
+  },
+  practice: () => {
+    if (!quiz) startQuiz();
+    else $("#quiz-panel").scrollIntoView({block:"nearest"});
+  },
+  adjust: () => {
+    if (quiz) return;
+    adjustOpen = !adjustOpen;
+    syncAdjustmentVisibility();
+    draw();
+    const target = adjustOpen ? $("#quick-adjust") : $('[data-action="adjust"]');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"nearest"});
+  },
+  "review-trace": () => {
+    if (!quiz?.answer || !session.canExport) return;
+    const target = caseReading(c).findings.find(f => findingTarget(f)?.leads.includes(studyLead()!));
+    if (target) {
+      activeFinding = target;
+      if (session.caliperOn) session.toggleCaliper("paper");
+      draw();
+    }
+    jumpToLead();
+  },
+  "review-map": () => { if (quiz?.answer) exploreBeat(echoEntry() ?? {lead:studyLead()}); },
+  "jump-lead": jumpToLead,
+  "sheet-start": () => { $("#canvas-wrap").scrollTo(0,0); $("#ecg").focus({preventScroll:true}); },
+  "wall-echo": () => { const entry = echoEntry(); if (entry) exploreBeat(entry); },
   "catalog-index": () => {
     catalogIndexOpen = !!search || !catalogIndexOpen; search = ""; group = "";
     $<HTMLInputElement>("#case-search").value = ""; renderCatalog();
@@ -1148,7 +1303,7 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
     else { selectPreset(c.presetId === "custom" ? "sinus" : c.presetId); toast("ECG reiniciado"); }
   },
   quiz: () => startQuiz(),
-  "end-quiz": () => { clearAdjustmentContext(); leavePractice(); renderInfo(); draw(); },
+  "end-quiz": () => { ACTIONS.read($("#case-title")); },
 };
 document.addEventListener("click", async (e) => {
   const target = e.target as HTMLElement,
@@ -1201,6 +1356,8 @@ document.addEventListener("click", async (e) => {
     renderQuiz();
     renderInfo();
     draw();
+    $(".practice-feedback")?.focus({preventScroll:true});
+    $("#quiz-panel").scrollIntoView({block:"nearest"});
     return;
   }
   if (saved) {

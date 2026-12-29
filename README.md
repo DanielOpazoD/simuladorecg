@@ -1,6 +1,13 @@
-# ECG Lab — v1.13.0
+# ECG Lab — v1.14.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Leer, Explorar y Practicar
+
+- **Leer** abre el papel del caso. Usa **Medir** para ver intervalos, utilizar calibres o localizar el punto J. Pulsa una cifra de la cabecera para contrastar el modelo con la estimación. **Ajustar** abre los parámetros editables.
+- **Explorar** conserva el caso. En un ejemplo focal, **Ver V3 en corazón y eco** u otra derivación compatible lleva directamente al plano correspondiente. **Otros mapas** reúne Einthoven, eje y precordiales. **Opciones** permite acceder a capas, velocidades y fases adicionales cuando están disponibles.
+- **Practicar** oculta la familia y las referencias durante el intento. Al responder puedes volver al trazado, explorar el caso o continuar con otro. **Leer** mantiene el ECG actual al salir.
+- El menú **Más opciones** reúne guardado, exportación, tema e información con fuentes. La [guía de uso y verificación](docs/leer-explorar-practicar.md) describe el alcance.
 
 ## Plano de corte móvil
 
@@ -34,7 +41,7 @@ Para estudiar un bloqueo, añade `?caso=wenckebach&explorar=II` a la dirección 
 
 ## Explorar el latido
 
-Pulsa **Explorar** en ritmo sinusal. **Caso** abre el QRS del registro, la anatomía de MQ1995 vinculada por fases cuando es compatible y las doce derivaciones en miniatura. Para comparar dos polaridades pulsa **V1 → Comparar**. Elige una fase o arrastra el cursor en la tira. **Atlas 3D** permite estudiar por separado los ejemplos completos de MQ1995 sin salir de la pantalla. Al volver a **Caso** se conserva el punto de lectura. La [guía](docs/explorar-latido.md) explica los controles, la procedencia de cada animación y sus límites.
+Pulsa **Explorar** en ritmo sinusal. **Caso** abre el QRS del registro, la anatomía de MQ1995 vinculada por fases cuando es compatible y las doce derivaciones en miniatura. Para comparar dos polaridades pulsa **V1 → Comparar**. Abre **Opciones** para elegir una fase o arrastra el cursor en la tira. **Atlas 3D** permite estudiar por separado los ejemplos completos de MQ1995 sin salir de la pantalla. Al volver a **Caso** se conserva el punto de lectura. La [guía](docs/explorar-latido.md) explica los controles, la procedencia de cada animación y sus límites.
 
 ## Ciclo actual: fidelidad de la señal
 

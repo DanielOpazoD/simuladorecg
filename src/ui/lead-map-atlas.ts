@@ -51,7 +51,7 @@ export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {le
   host.setAttribute("aria-label", "Atlas 3D de MQ1995");
   map.append(host);
   const controls = dialog.querySelectorAll<HTMLButtonElement>("[data-lm-source]");
-  const layers = dialog.querySelectorAll<HTMLElement>(".lm-case,.lm-tabs,#lm-panel,.lm-reel,#lm-live");
+  const layers = dialog.querySelectorAll<HTMLElement>(".lm-case,.lm-nav,#lm-panel,.lm-reel,#lm-live");
   const abort = new AbortController();
   const events = { signal: abort.signal };
   let frame: HTMLIFrameElement | undefined;

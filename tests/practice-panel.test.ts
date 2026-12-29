@@ -18,6 +18,9 @@ describe("practice panel presentation", () => {
     expect(html.match(/ disabled /g)?.length ?? 0).toBe(ready ? 0 : 4);
     expect(html).toContain('data-action="end-quiz"');
     expect(html).toContain("Las referencias se muestran al contestar.");
+    expect(html).toContain('<details class="quiz-hint">');
+    expect(html).not.toContain("Para comparar");
+    expect(html).not.toContain("review-trace");
     expect(html).not.toContain('class="practice-feedback"');
     expect(html).not.toContain('data-action="quiz"');
   });
@@ -31,6 +34,12 @@ describe("practice panel presentation", () => {
     expect(html.match(/class="correct"/g)).toHaveLength(1);
     expect(html.match(/class="incorrect"/g)?.length ?? 0).toBe(answer === "sinus" ? 0 : 1);
     expect(html).toContain("FC ventricular estimada");
+    expect(html).toContain('data-action="review-trace"');
+    expect(html).toContain('data-action="review-map"');
+    expect(html).toContain('<details class="quiz-detail">');
+    expect(html.indexOf("FC ventricular estimada")).toBeGreaterThan(html.indexOf("Cómo se estimó"));
+    expect(html).toContain("RR irregulares");
+    expect(html).not.toContain('class="quiz-hint"');
     expect(html).toContain('role="status"');
     expect(html).toContain("Etiqueta configurada, no diagnóstico automático.");
     expect(html).toContain("no mide precisión clínica.");

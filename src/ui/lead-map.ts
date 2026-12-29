@@ -68,7 +68,11 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     aria-controls="lm-panel" tabindex="${id === firstTab ? 0 : -1}" aria-selected="${id === firstTab}">
     ${icon(tab.symbol)}${tab.label}</button>`).join("");
   openDialog(`${icon("compass")}${territory ? "Mapa coronario" : clock ? "Explorar el ritmo" : "Explorar el latido"}`,
-    `<section id="lead-map"><div class="lm-tabs" role="tablist" aria-label="Vistas del latido">${tabBar}</div>
+    `<section id="lead-map"><div class="lm-nav">
+      <div class="lm-tabs" role="tablist" id="lm-tabs" aria-label="Vistas del latido">${tabBar}</div>
+      <button type="button" data-lm-maps aria-controls="lm-tabs" aria-expanded="false">Otros mapas ${icon("chevron")}</button>
+      <button type="button" data-lm-options aria-expanded="false" aria-controls="lm-panel" title="Capas, fases y velocidades">${icon("settings")}<span>Opciones</span></button>
+    </div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
       <figure class="lm-diagram">
         ${territory ? '<div class="co-key" hidden></div>' : ""}
@@ -92,9 +96,38 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const note = get(".lm-note"), strip = get(".lm-strip"), selection = get(".lm-selection");
   const heart = mountHeart(anatomy, !!motion?.mechanical);
   const player = motion?.frames.length ? mountPlayer(get(".lm-player"), motion, paint) : null;
+  const maps = get<HTMLButtonElement>("[data-lm-maps]");
+  const optionsButton = get<HTMLButtonElement>("[data-lm-options]");
+  function syncTabs(expanded:boolean) {
+    maps.setAttribute("aria-expanded",String(expanded));
+    for (const id of ["triangle","axis","chest"]) get(`#lm-tab-${id}`).hidden = !expanded && view !== id;
+  }
+  maps.onclick = () => {
+    const expand = maps.getAttribute("aria-expanded") !== "true";
+    syncTabs(expand);
+    if (expand) get<HTMLElement>(".lm-tabs [aria-selected=true]").focus();
+  };
+  syncTabs(false);
   const reelHost = get(".lm-reel");
   let reel: ReturnType<typeof mountReel> | null = null;
   const rhythm = clock && hasRhythm ? mountRhythm(get(".rh-reading"),reelHost,c,signal,clock,entry.time,paintRhythm) : null;
+  function displayOptions(expanded:boolean) {
+    optionsButton.setAttribute("aria-expanded",String(expanded));
+    map.toggleAttribute("data-options",expanded);
+    for (const select of map.querySelectorAll<HTMLSelectElement>(".lm-transport select")) {
+      const slow = select.matches("[data-lm-speed]") ? motion?.slowRate : .5;
+      for (const option of select.options) {
+        const rate = Number(option.value);
+        option.hidden = !expanded && !option.selected && rate !== 1 && rate !== slow;
+        if (rate === slow || rate === 1) {
+          const name = rate === 1 ? "Normal" : "Lenta";
+          option.text = expanded ? `${name} · ${rate.toLocaleString("es")}×` : name;
+        }
+      }
+    }
+  }
+  displayOptions(false);
+  optionsButton.onclick = () => displayOptions(!map.hasAttribute("data-options"));
   const inRhythm = () => view === "heart" && sequence && !!rhythm;
   const link = clock ?? (data.strip && player ? phaseLink(c,signal,data.strip) : null);
   const scene = link && mountScene(anatomy,link,() => {
@@ -393,6 +426,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
         button.setAttribute("aria-selected", String(button === tab));
         button.tabIndex = button === tab ? 0 : -1;
       }
+      syncTabs(view !== "heart" && maps.getAttribute("aria-expanded")==="true");
       render();
       dialog.scrollTop = 0;
       return;

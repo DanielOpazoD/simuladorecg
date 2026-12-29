@@ -312,6 +312,7 @@ async function scene(browser) {
   await check(p,{at:peak.at,paths:peak.paths});
   await shot(p,"Eco-3D-320");
   await p.setViewportSize({width:1536,height:1024});
+  await p.click("[data-lm-options]");
   if(!(await p.locator("[data-layer=native]").isVisible()))await view(p,"heart");
   await p.click("[data-layer=native]");
   if(!(await p.locator(scan).isVisible()))await view(p,"echo");

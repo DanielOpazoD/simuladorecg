@@ -27,7 +27,7 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
   anchor.insertAdjacentHTML("beforebegin",`
     <div class="eco-planes" role="group" aria-label="Plano ecocardiográfico" hidden>
       ${echoViews.map(v=>`<button type="button" data-eco-plane="${v}" title="${ECHO_VIEWS[v].name}"
-        aria-label="${v} · ${ECHO_VIEWS[v].name}">${v}</button>`).join("")}
+        aria-label="${titles[v]} · ${v} · ${ECHO_VIEWS[v].name}">${titles[v]}<small>${v}</small></button>`).join("")}
     </div>
     <div class="eco-field" hidden>
       <canvas class="eco-scan" role="img" aria-describedby="eco-status">Eco simulada</canvas>
@@ -38,9 +38,21 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
     <div class="eco-key" id="eco-status" role="status" hidden>
       <span class="eco-focus"></span>
       <span class="eco-expected">Normal</span>
-      <button type="button" data-eco-return>Ver ${example.preferred} ${icon("chevron")}</button>
+      <button type="button" data-eco-return>Ver ${titles[example.preferred]} ${icon("chevron")}</button>
     </div>`);
   const find=<T extends HTMLElement=HTMLElement>(s:string)=>root.querySelector<T>(s)!;
+  const size = document.createElement("div");
+  size.className = "eco-size";
+  size.setAttribute("role","group");
+  size.setAttribute("aria-label","Ampliar una imagen");
+  size.innerHTML = `<button type="button" data-size="both" aria-pressed="true">Ambos</button>
+    <button type="button" data-size="heart" aria-pressed="false">Ampliar corazón</button>
+    <button type="button" data-size="echo" aria-pressed="false">Ampliar eco</button>`;
+  find(".lm-diagram").before(size);
+  for (const button of size.querySelectorAll("button")) button.onclick = () => {
+    root.dataset.size = button.dataset.size;
+    size.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+  };
   const field=find(".eco-field"), planes=find(".eco-planes"), key=find(".eco-key");
   const scan=find<HTMLCanvasElement>(".eco-scan"), show=find<HTMLButtonElement>("[data-eco-guides]");
   const buttons=planes.querySelectorAll<HTMLButtonElement>("[data-eco-plane]");
@@ -97,7 +109,7 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
     scan.dataset.source=cloud?"volume":loading?"loading":"scheme";
     scan.dataset.target=String(visible);
     scan.dataset.motion=mode;
-    const detail=visible?motionPatterns[mode].description:"La región queda fuera del corte. Prueba "+plane.preferred+".";
+    const detail=visible?motionPatterns[mode].description:"La región queda fuera del corte. Prueba "+titles[plane.preferred]+".";
     const position=offset?"Corte paralelo desplazado.":ECHO_VIEWS[view].caption;
     scan.setAttribute("aria-label",`Eco simulada. ${ECHO_VIEWS[view].name}. ${position} ${detail}`);
   }

@@ -69,6 +69,7 @@ export function mountSweep(root:HTMLElement,scan:HTMLCanvasElement,move:(offset:
     const side=slice.view==="PSAX"?(distance<0?"hacia la base":"hacia el ápex"):"";
     const mm=(distance>0?"+":"−")+value+" mm";
     label.textContent=distance?mm:"Central";
+    reset.disabled = !distance;
     label.title=distance?("Desplazamiento en el modelo "+mm+" "+side).trim():"Corte de referencia";
     slider.setAttribute("aria-valuetext",label.title);
     slider.title=slice.view==="PSAX"?"Base ← Centro → Ápex":"Desplazar en paralelo al plano de referencia";

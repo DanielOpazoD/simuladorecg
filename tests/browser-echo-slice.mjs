@@ -70,6 +70,7 @@ try {
   await scan.waitFor();
   await mq.waitFor();
   const frame=await (await mq.elementHandle()).contentFrame();
+  await p.click("[data-lm-options]");
   const peak=await clock(), replies=await workerReplies(p);
   assert.equal(peak.offset,0);
 
