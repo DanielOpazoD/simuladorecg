@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fromPreset, presetById } from "../src/presets/catalog";
-import { atlasLink } from "../src/ui/lead-map-atlas";
+import { atlasExample } from "../src/ui/lead-map-atlas";
 import { mapLesson } from "../src/ui/lead-map-lesson";
 import type { LeadMapData } from "../src/ui/lead-map-data";
 
@@ -30,13 +30,38 @@ describe("lectura clínica del mapa", () => {
   });
 });
 
-describe("atlas independiente", () => {
-  it("envía solo el ejemplo de estudio y la derivación mediante el fragmento de la URL", () => {
+describe("atlas integrado de MQ1995", () => {
+  it("solo entrega un ejemplo local, la derivación y opciones visuales", () => {
     const c = fromPreset(presetById("sinus")!);
-    expect(atlasLink(c, "III")).toContain('#lang=es&amp;ritmo=normale&amp;der=D3&amp;aspetto=spaccato"');
-    expect(atlasLink(c, "V4")).toContain("der=V4");
+    c.name = "Caso privado";
+    const config = atlasExample(c, "III", false);
+    expect(config.matched).toBe(true);
+    expect(config.url).toBe("./atlas/visor.html#lang=es&ritmo=normale&der=D3&aspetto=spaccato&tema=chiaro&t=240");
+    expect(atlasExample(c, "V4", true).url).toContain("der=V4&aspetto=spaccato&tema=scuro");
     c.artifacts.reversed = true;
-    expect(atlasLink(c, "III")).toContain('#lang=es"');
-    expect(atlasLink(c, "III")).not.toContain("ritmo=");
+    expect(atlasExample(c, "III", false).matched).toBe(false);
+  });
+  it("recoge la perspectiva del caso sin transferir su reloj", () => {
+    const c = fromPreset(presetById("af")!);
+    for (const [view, name, mode] of [
+      ["triangle", "triangolo", "intero"], ["axis", "cerchio", "intero"], ["chest", "sezione", "spaccato"],
+    ] as const) {
+      const example = atlasExample(c,view === "chest" ? "V1" : "II",true,view);
+      const hash = new URLSearchParams(example.url.split("#")[1]);
+      expect(hash.get("vista")).toBe(name);
+      expect(hash.get("aspetto")).toBe(mode);
+      expect(hash.has("t")).toBe(false);
+    }
+  });
+  it("diferencia un ejemplo afín de un caso sin correspondencia", () => {
+    const c = fromPreset(presetById("af")!);
+    const example = atlasExample(c,"II",false);
+    expect(example.matched).toBe(true);
+    expect(example.url).toContain("ritmo=fa&der=D2");
+    expect(example.url).not.toContain("&t=");
+    c.presetId = "custom";
+    const fallback = atlasExample(c,"II",false);
+    expect(fallback.matched).toBe(false);
+    expect(fallback.url).toContain("ritmo=normale");
   });
 });

@@ -157,10 +157,6 @@ dialog:has(#lead-map) .dialog-head .icon-button svg { width:23px; height:23px; }
   border-radius:var(--control-radius); color:var(--ink); font:inherit; font-weight:600;
 }
 .lm-player:empty, .lm-strip:empty { display:none; }
-.lm-sources { display:flex; flex-wrap:wrap; align-items:center; gap:2px 18px; margin-top:auto; }
-.lm-sources a { display:inline-flex; gap:4px; min-height:40px; align-items:center; font-size:.8125rem; text-decoration:none; font-weight:600; }
-.lm-sources a:hover { text-decoration:underline; }
-.lm-sources .lm-atlas-source { color:var(--muted); font-weight:450; }
 .lm-instant,.lm-mean { pointer-events:none; }
 .lm-legend { min-height:28px; }
 .lm-wave { cursor:crosshair; user-select:none; touch-action:pan-y; }
@@ -195,4 +191,43 @@ dialog:has(#lead-map) .dialog-head .icon-button svg { width:23px; height:23px; }
   .lm-reading { gap:4px; }
   .lm-note { min-height:8.25rem; padding-top:9px; }
   .lm-note p { font-size:.94rem; }
+}
+
+/* Two separate signals, one reading dialog. */
+dialog:has(#lead-map) .dialog-head .lm-switch + .icon-button { margin-left:0; }
+.lm-switch {
+  display:flex; flex-shrink:0; align-items:center; margin-left:auto;
+  background:var(--soft); padding:3px; border-radius:10px;
+}
+.lm-switch button {
+  color:var(--muted); padding:0 15px; min-height:36px; background:transparent;
+  border-radius:8px; font-size:.875rem; font-weight:600; white-space:nowrap;
+}
+.lm-switch button:hover { color:var(--accent); }
+.lm-switch button[aria-pressed=true] {
+  background:var(--surface); color:var(--accent); box-shadow:0 1px 3px #102a2726;
+}
+.lm-atlas-host { font-size:.8125rem; color:var(--muted); }
+.lm-atlas-host footer { display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); line-height:1.4; padding-top:8px; }
+.lm-atlas-host footer a { white-space:nowrap; display:inline-flex; align-items:center; min-height:32px; text-decoration:none; font-weight:550; }
+.lm-atlas-host footer a:hover { text-decoration:underline; }
+.lm-stage { position:relative; height:clamp(487px,calc(100dvh - 172px),562px); }
+#lm-atlas-frame { display:block; width:100%; height:100%; border:0; }
+.lm-loading { position:absolute; inset:0; z-index:1; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; text-align:center; font-size:1rem; }
+.lm-loading strong { color:var(--ink); }
+.lm-loading button { min-height:44px; padding:6px 12px; border-radius:8px; background:var(--accent); color:var(--on-accent); }
+@media (max-width:47rem) {
+  dialog:has(#lead-map) .dialog-head { gap:4px; }
+  dialog:has(#lead-map) .dialog-head h2 { font-size:1rem; }
+  dialog:has(#lead-map) .dialog-head h2 svg { display:none; }
+  .lm-switch button { padding-inline:9px; font-size:.8125rem; }
+  .lm-stage { height:clamp(735px,calc(100dvh - 118px),790px); }
+  .lm-atlas-host footer { font-size:.75rem; gap:10px; }
+}
+@media (max-width:365px) {
+  dialog:has(#lead-map) .dialog-head h2 { font-size:.9375rem; max-width:8ch; }
+  .lm-switch button { padding-inline:8px; }
+}
+@media (forced-colors:active) {
+  .lm-switch button[aria-pressed=true] { outline:2px solid Highlight; }
 }

@@ -10,7 +10,7 @@ import { thoraxSvg } from "./lead-map-thorax";
 import { mountPlayer } from "./lead-map-player";
 import { mountHeart } from "./lead-map-heart";
 import { leadMotion, type MotionFrame } from "./lead-map-motion";
-import { atlasLink, atlasSourceLink } from "./lead-map-atlas";
+import { mountStudyAtlas, sourceToggle } from "./lead-map-atlas";
 
 type View = MapView | "heart";
 const views: Record<View, { label: string; symbol: string; leads: readonly Lead[] }> = {
@@ -55,7 +55,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
         <div class="lm-player"></div><div class="lm-note"></div></div>
     </div>
     <span class="sr-only" aria-live="polite" id="lm-live"></span></section>`,
-    `<span class="lm-case" title="${esc(title)}">${esc(title)}</span>`);
+    `<span class="lm-case" title="${esc(title)}">${esc(title)}</span>${sourceToggle}`);
 
   const map = document.getElementById("lead-map")!;
   const get = <T extends HTMLElement = HTMLElement>(selector:string) => map.querySelector<T>(selector)!;
@@ -64,6 +64,10 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const note = get(".lm-note"), strip = get(".lm-strip"), selection = get(".lm-selection");
   const heart = mountHeart(anatomy, !!motion?.mechanical);
   const player = motion?.frames.length ? mountPlayer(get(".lm-player"), motion, paint) : null;
+  const disposeAtlas = mountStudyAtlas(map, c, () => {
+    player?.pause();
+    return { lead: selected[view], view };
+  });
   const mv = (x:number) => (Math.abs(x) < .005 ? 0 : x).toFixed(2).replace(".",",").replace("-","−");
   let lastPhase = "";
   let warning = "";
@@ -86,9 +90,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
         : "El color representa la despolarización ventricular durante el QRS. La secuencia regional depende del origen y la conducción del impulso.";
       else guide = frame.message;
     }
-    const extra = view === "heart"
-      ? `<div class="lm-sources">${atlasLink(c,lead)}${atlasSourceLink()}</div>`
-      : lesson?.challenge && !frame ? `<button type="button" class="lm-text" data-lm-test>Ponlo a prueba${icon("chevron")}</button>` : "";
+    const extra = lesson?.challenge && !frame ? `<button type="button" class="lm-text" data-lm-test>Ponlo a prueba${icon("chevron")}</button>` : "";
     note.innerHTML = `<h3>${heading}</h3><p>${guide}</p>${warning ? `<p class="lm-caution">${esc(warning)}</p>` : ""}${extra}`;
     get("#lm-live").textContent = `Derivación ${lead}. ${heading}. ${warning}`;
   }
@@ -232,5 +234,5 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   render();
   dialog.scrollTop = 0;
   // Drop both hidden answers and the captured signal on dismissal.
-  dialog.addEventListener("close", () => { player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
+  dialog.addEventListener("close", () => { disposeAtlas(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
 }

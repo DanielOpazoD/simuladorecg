@@ -1,0 +1,128 @@
+/* Adaptación del visor de MQ1995 para ECG Lab, 2026-12-29.
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+:root, :root[data-tema=chiaro] {
+  --foglio:#fff; --testo:#23332f; --testo2:#56685f; --linea:#dbe2da;
+  --accent:#207469; --on-accent:white; --soft:#eef4ef; --scena:var(--foglio);
+}
+:root[data-tema=scuro] {
+  --foglio:#1b2929; --testo:#e9eeee; --testo2:#b7c7c2; --linea:#3b4d49;
+  --accent:#99d6c7; --on-accent:#122c26; --soft:#283b37; --scena:var(--foglio);
+}
+#app .carta {
+  --page:var(--foglio); --ink:var(--testo); --ink2:var(--testo2);
+  --g1:#f5dada; --g2:#eeb9ba; --paper:#fff; --trace:#253733;
+  --band:#f9ebe8; --ora:#177969;
+}
+[data-tema=scuro] #app .carta {
+  --g1:#354443; --g2:#5c5252; --paper:#1b2929; --band:#283b37;
+  --trace:#e2eeea; --ora:#99d6c7;
+}
+#app .testa, #app .piede, #app .nav, #app .lettura, #app #aiuto,
+#app .maniglia, #app #b-12, #app .ctl .vel, #app .deriva .vel, #app [role=separator] { display:none!important; }
+#app #orlo { display:block; position:absolute; height:26px; }
+#app .stage.disegno #orlo { height:0; }
+#app.app {
+  display:grid; position:fixed; inset:0; padding:0; gap:0;
+  grid-template:"views views" 49px "scena dock" minmax(0,1fr) "tools dock" 83px / 51% minmax(0,1fr);
+}
+#mq-views { grid-area:views; display:flex; gap:12px; border-bottom:1px solid var(--linea); }
+#mq-views button {
+  display:flex; align-items:center; gap:10px; padding:6px 14px; color:var(--testo2);
+  font-size:16px; font-weight:500; border-bottom:3px solid transparent;
+}
+#mq-views button[aria-pressed=true] { color:var(--testo); font-weight:650; border-color:var(--accent); }
+#mq-views button svg { width:22px; height:22px; stroke-width:1.45; }
+#mq-views button:hover, #mq-tools button:hover { color:var(--accent); }
+#app .stage { grid-area:scena; position:relative; inset:auto; width:auto; height:auto; margin:0 14px 0 0; background:var(--foglio); }
+#mq-orbit { position:absolute; top:5px; right:3px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+#mq-orbit button { display:grid; place-items:center; width:40px; height:40px; font-size:12px; color:var(--accent); background:var(--vetro); border-radius:8px; }
+#mq-orbit button#b-eti { padding-inline:7px; width:auto; }
+#mq-orbit button#b-eti[aria-pressed=true] { background:var(--soft); }
+#mq-orbit button:hover { background:var(--soft); }
+#mq-tools { grid-area:tools; min-width:0; padding-right:12px; }
+#mq-modes, #mq-key { display:flex; align-items:center; justify-content:center; gap:5px; }
+#mq-modes button { min-height:40px; font-size:14px; padding-inline:10px; font-weight:550; border-radius:8px; }
+#mq-modes button[aria-pressed=true] { color:var(--accent); background:var(--soft); }
+#mq-key { font-size:12px; margin-top:9px; color:var(--testo2); gap:14px; }
+#mq-key span { display:inline-flex; gap:5px; align-items:center; white-space:nowrap; }
+#mq-key span::before { content:""; height:9px; width:9px; border-radius:50%; background:#f1c44a; }
+#mq-key span:nth-child(2)::before { background:#ef752a; }
+#mq-key span:nth-child(3)::before { background:#4d86d8; }
+#app:is([data-map=triangolo],[data-map=cerchio],[data-map=sezione]) { grid-template-rows:49px 1fr 0; }
+#app:not([data-map=cuore]) #mq-orbit { display:none; }
+#app #dock {
+  grid-area:dock; margin:18px 0 10px; background:var(--foglio); color:var(--testo);
+  border:0; border-inline-start:1px solid var(--linea); min-height:0; min-width:0;
+  padding:0 0 0 21px; display:flex; flex-direction:column; gap:5px;
+}
+#mq-head, #mq-time, #dock .ctl {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0;
+}
+#mq-head { min-height:44px; }
+#dock select {
+  width:auto; max-width:100%; min-width:0; padding:0 28px 0 11px;
+  border-radius:8px; box-shadow:none; background-color:var(--soft);
+  background-position:right 9px center; font-size:15px; text-overflow:ellipsis;
+}
+#dock select#mq-example { padding-left:0; background-color:transparent; font-size:17px; font-weight:650; min-width:0; }
+#dock select#der { min-width:76px; }
+#dock select:hover { color:var(--accent); }
+#dock #foglio { height:clamp(122px,26vh,151px); flex-shrink:0; border:1px solid var(--g1); overflow:hidden; }
+#dock #strip { width:100%; height:100%; }
+#dock #mq-time { gap:12px; min-height:36px; font-size:13px; font-variant-numeric:tabular-nums; }
+#dock #time { display:block; flex:1; min-width:24px; width:auto; margin:0; --ink:var(--accent); --g2:var(--linea); }
+#dock #ms, #dock #lead-v { color:var(--testo); font-size:13px; margin:0; display:block; text-align:right; min-width:60px; }
+#dock #lead-v { color:var(--accent); font-weight:600; }
+#dock .ctl { padding:0; margin:0; min-height:42px; justify-content:center; gap:20px; }
+#dock .tras { gap:6px; flex-direction:row; align-items:center; }
+#dock .tras button { width:42px; min-height:42px; border-radius:50%; box-shadow:none; color:var(--accent); }
+#dock .tras button:hover { background:var(--soft); }
+#dock .tras #play { background:var(--accent); color:var(--on-accent); }
+#dock #speed { background-color:transparent; font-size:14px; min-width:82px; }
+#mq-teaching { margin-top:6px; padding:12px 4px 6px 0; border-top:1px solid var(--linea); overflow:auto; font-size:15px; line-height:1.4; }
+#mq-teaching h3 { font-size:17px; font-weight:650; letter-spacing:-.02em; color:var(--accent); }
+#mq-teaching p:not(:empty) { margin-top:6px; text-wrap:pretty; }
+#mq-toggle { display:none; }
+#mq-extra { color:var(--testo2); font-size:14px; }
+@media (max-width:815px) {
+  #mq-modes button { padding-inline:5px; font-size:13px; }
+  #mq-key { gap:8px; font-size:11px; }
+  #mq-views button { font-size:15px; gap:7px; padding-inline:9px; }
+  #app #dock { padding-left:15px; }
+}
+@media (max-width:692px) {
+  #app.app, #app.app[data-map] {
+    grid-template:"views" 44px "scena" minmax(260px,1fr) "tools" 64px "dock" 367px / minmax(0,1fr);
+  }
+  #app.app:not([data-map=cuore])[data-map] { grid-template-rows:44px minmax(260px,1fr) 0 367px; }
+  #mq-views { justify-content:space-between; gap:2px; }
+  #mq-views button { padding-inline:2px; font-size:13px; }
+  #mq-views button svg { display:none; }
+  #app .stage { margin:0; }
+  #mq-tools { padding:0; }
+  #mq-modes { gap:1px; justify-content:space-evenly; }
+  #mq-modes button { padding-inline:5px; font-size:12.5px; }
+  #mq-key { margin-top:5px; gap:8px; font-size:11px; }
+  #app #dock { margin:0; padding:0; border:0; gap:2px; }
+  #dock #mq-example { font-size:16px; }
+  #dock #foglio { height:109px; }
+  #dock #mq-time { min-height:30px; }
+  #mq-teaching { padding-top:7px; font-size:14px; line-height:1.35; }
+  #mq-teaching h3 { font-size:15px; }
+  #mq-teaching:has(#mq-toggle:not([hidden])):not(.alternate) #mq-extra,
+  #mq-teaching.alternate #mq-detail { display:none; }
+  #mq-teaching #mq-toggle {
+    display:block; float:right; min-height:30px; margin:-5px 0 0 4px;
+    color:var(--accent); font-size:12px; font-weight:600; padding-inline:6px;
+    background:var(--soft); border-radius:6px;
+  }
+  #mq-teaching p { clear:both; }
+  #mq-teaching #mq-extra { font-size:13px; }
+  #mq-teaching p:not(:empty) { margin-top:3px; }
+}
+@media (max-width:339px) {
+  #mq-views button, #mq-modes button { font-size:11.8px; }
+  #mq-key { font-size:10px; gap:5px; }
+  #mq-key span { gap:3px; }
+  #mq-key span::before { width:6px; height:6px; }
+}
