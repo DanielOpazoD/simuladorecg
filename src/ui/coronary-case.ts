@@ -4,6 +4,8 @@ import { noConductedBeats, usesRealisticBase } from "../engine/realistic/scope";
 import { fromPreset, presetById } from "../presets/catalog";
 import { ST_LENS } from "../render/st-lens";
 import type { LeadMapStrip } from "./lead-map-data";
+import type { RegionalMotion } from "./wall-motion";
+import { teachingEchoCycle } from "./teaching-echo";
 import { readStDistribution } from "./st-distribution";
 
 /** Presentation only. Never derive a coronary vessel from a voltage or the selected lead. */
@@ -13,6 +15,7 @@ export interface Perfusion {
   phase: "acute" | "chronic" | "risk";
   layer: "both" | "wall" | "artery" | "off";
   reset: number;
+  motion?: RegionalMotion;
 }
 type Vessel = Exclude<Perfusion["artery"],"none">;
 export const arteryNames = { lad:"Descendente anterior", rca:"Coronaria derecha", lcx:"Circunfleja" };
@@ -101,7 +104,18 @@ function plan(c:ECGCase):CoronaryCase|null {
   }
 }
 
-export function coronaryCase(c:ECGCase,s:Signal,strip:LeadMapStrip|null) {
+// This selects a demonstration, never an echocardiographic finding. A focal
+// example is necessary even when the coronary family is known (e.g. LCx).
+function regionalExample(c:ECGCase,s:Signal,strip:LeadMapStrip,info:CoronaryCase) {
+  if (info.phase==="risk" || info.wall==="none" || info.wall==="diffuse" ||
+      c.rhythm!=="sinus" || c.ectopy!=="none" || c.av!=="normal" || c.conduction!=="normal" ||
+      c.overload!=="none" || c.electrolyte!=="none" || c.artifacts.reversed ||
+      c.activationModel && c.activationModel!=="template" || s.events.spikes.length) return false;
+  const cycle=teachingEchoCycle(s,strip.beatIndex);
+  return !!cycle && s.events.beats[strip.beatIndex].qrs! < cycle.rr;
+}
+
+export function coronaryCase(c:ECGCase,s:Signal,strip:LeadMapStrip|null,example?:RegionalMotion) {
   const info=plan(c);
   if (!info || !strip || s.events.beats[strip.beatIndex]?.kind!=="normal") return null;
   const {fs,start,qrsStart,qrsEnd,beatIndex}=strip;
@@ -130,6 +144,7 @@ export function coronaryCase(c:ECGCase,s:Signal,strip:LeadMapStrip|null) {
   const reference = !a.reversed && !noisy && c.rhythm==="sinus" && c.av!=="complete" && st && endST<=last;
   const rows = reference ? st.rows : [];
   const initial:Perfusion = {
+    ...(regionalExample(c,s,strip,info) ? {motion:example??"hypo"} : {}),
     wall:info.wall, artery:info.vessels[0]??"none",phase:info.phase,reset:0,
     layer:info.wall==="none" ? info.vessels.length?"artery":"off" : info.vessels.length?"both":"wall",
   };

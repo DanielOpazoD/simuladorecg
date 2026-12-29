@@ -22,6 +22,11 @@ utiliza las superficies, los ejes y la deformación de MQ1995. Los sectores
 añadidos son orientativos. La selección de una arteria procede del caso o
 de una hipótesis didáctica y no demuestra una oclusión.
 
+El 29 de diciembre de 2026 se añadió al visor del caso la comparación
+didáctica de cuatro patrones de movimiento regional sobre la malla
+original. La deformación es ilustrativa e independiente de los voltajes.
+El atlas autónomo conserva su mecánica original.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 

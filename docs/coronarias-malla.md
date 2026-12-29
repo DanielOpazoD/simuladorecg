@@ -17,7 +17,7 @@ La marca ámbar del VI usa sectores alrededor del eje largo del corazón. El sec
 
 El trazado turquesa se construye con curvas apoyadas en la superficie. Sigue los límites entre cámaras de esta malla e ilustra diagonales de la DA, marginales de la Cx y ramas de la CD hacia el VD y la cara inferior. El calibre se adapta a la legibilidad. La vista de cada arteria es un ejemplo independiente. Superponer varias de estas alternativas produciría un árbol incompatible con algunas dominancias. El modelo omite los ostios, las ramas intramurales y la microcirculación.
 
-Pared y arteria comparten el desplazamiento, la torsión y la cámara de la malla. El reloj eléctrico sigue modulando la luminosidad. En el mapa coronario el ámbar y el turquesa se reservan para las capas anatómicas, incluso al desactivarlas. Ningún color altera el ECG, introduce una hipocinesia o mide el flujo.
+Pared y arteria comparten el desplazamiento, la torsión y la cámara de la malla. El reloj eléctrico sigue modulando la luminosidad. En el mapa coronario el ámbar y el turquesa se reservan para las capas anatómicas, incluso al desactivarlas. Las capas de color son independientes del [movimiento regional](movimiento-malla.md). Conservan el ECG y no miden flujo.
 
 ## Control geométrico
 

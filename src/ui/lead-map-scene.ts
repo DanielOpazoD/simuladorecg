@@ -54,7 +54,7 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   function send() {
     if (!ready || mode === "native" || !iframe?.contentWindow || (dynamic && !state)) return;
     const t = dynamic ? state!.t : current ? link.time(current.index) : 0;
-    const key = [t,mode,lead,perfusion?.artery,perfusion?.layer,perfusion?.reset].join("/");
+    const key = [t,mode,lead,perfusion?.artery,perfusion?.layer,perfusion?.motion,perfusion?.reset].join("/");
     if (key === last) return;
     last = key;
     if (dynamic && state) {

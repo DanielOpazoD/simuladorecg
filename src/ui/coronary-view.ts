@@ -2,6 +2,9 @@ import type { Lead } from "../engine/types";
 import type { MotionFrame } from "./lead-map-motion";
 import type { LeadMapStrip } from "./lead-map-data";
 import { arteryNames, wallNames, type CoronaryMap, type Perfusion } from "./coronary-case";
+import { mountRegionalView } from "./regional-view";
+import type { rhythmClock } from "./rhythm-clock";
+import type { RegionalMotion } from "./wall-motion";
 import { webglAvailable } from "./lead-map-heart";
 import { esc, icon } from "./helpers";
 
@@ -58,6 +61,7 @@ function layerPicker(host:HTMLElement, data:CoronaryMap, onChange:(p:Perfusion)=
     update();
   };
   update();
+  return (motion:RegionalMotion)=>{ state={...state,motion}; update(); };
 }
 
 /** Keep the ECG path and gain untouched. The bands show intervals on the
@@ -87,7 +91,8 @@ function annotate(strip:LeadMapStrip, container:HTMLElement, map:CoronaryMap, pa
   wave.querySelector(".lm-signal")!.before(path);
 }
 
-export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapStrip, change:(p:Perfusion)=>void) {
+export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapStrip,
+    clock:ReturnType<typeof rhythmClock>, seek:(n:number)=>void, change:(p:Perfusion)=>void) {
   const {info,rows}=data;
   const header=root.querySelector<HTMLElement>(".co-key")!;
   const reading=root.querySelector<HTMLElement>(".lm-reading")!;
@@ -96,7 +101,8 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
   const live=root.querySelector("#lm-live")!;
   let lead:Lead=info.pair[0], other:Lead|undefined;
   let last="", caution="";
-  layerPicker(header,data,change);
+  const setMotion=layerPicker(header,data,change);
+  const regional=data.initial.motion && mountRegionalView(root,strip,clock,data.initial.motion,setMotion,seek);
   if (!webglAvailable(root)) {
     for (const layer of header.querySelectorAll<HTMLButtonElement>("[data-co-layer]")) {
       layer.disabled=true;
@@ -123,6 +129,7 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
 
   function select(active:boolean,sequence:boolean,first:Lead,second:Lead|undefined,warning:string) {
     header.hidden=!active;
+    regional?.show(active,sequence);
     last="";
     lead=first;other=second;caution=warning;
     root.toggleAttribute("data-coronary",active && !sequence);
@@ -150,6 +157,7 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
   }
 
   function reflect(frame:MotionFrame|null) {
+    if(frame) regional?.reflect(frame.index);
     const index=frame?.index, after=index===data.j60;
     const atJ=index===strip.qrsEnd;
     const point=after?"j60":"j0";
@@ -177,8 +185,10 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
       ? `<span data-group="primary" title="Derivaciones de interés">${info.primary.join(" · ")}</span>
         <span data-group="mirror" title="Posibles cambios recíprocos">Espejo · ${info.mirror.join(" · ")}</span>`
       : "";
+    const context=regional && info.relation==="model" && !data.reversed
+      ? "El ECG no determina la motilidad de la pared." : info.context;
     note.innerHTML=`<div class="co-finding">${groups?`<h3 class="co-groups">${groups}</h3>`:`<h3 data-group="${role}">${heading}</h3>`}${value}</div>
-      <p>${esc(lesson)} ${esc(info.context)}</p>${warning?`<p class="lm-caution">${esc(warning)}</p>`:""}`;
+      <p>${esc(lesson)} ${esc(context)}</p>${warning?`<p class="lm-caution">${esc(warning)}</p>`:""}`;
     if(info.focus==="j") {
       for(const row of rows) {
         const el=reel.querySelector<HTMLElement>(`[data-co-value="${row.lead}"]`);
@@ -189,5 +199,5 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
       }
     }
   }
-  return {select,reflect};
+  return {select,reflect,peak:regional?.peak};
 }

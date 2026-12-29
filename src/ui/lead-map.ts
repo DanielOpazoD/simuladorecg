@@ -7,6 +7,7 @@ import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, mountReel, tria
 import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-lesson";
 import { thoraxSvg } from "./lead-map-thorax";
 
+import type { RegionalMotion } from "./wall-motion";
 import { coronaryCase } from "./coronary-case";
 import { mountCoronary } from "./coronary-view";
 import { phaseLink } from "./lead-map-sync";
@@ -42,11 +43,11 @@ function challengeHtml(card: Challenge, answer?: number) {
 /** One snapshot of the current case. Navigating the map never edits the
  * generator, case, paper magnification, active calipers or answer state. */
 export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string,
-    entry: { lead?: Lead; pair?: Lead; time?: number; focus?: "before"|"after"|"j" } = {}) {
+    entry: { lead?: Lead; pair?: Lead; example?: RegionalMotion; time?: number; focus?: "before"|"after"|"j" } = {}) {
   const data = leadMapData(c, signal, measurement, beat, entry.time);
-  const territory = coronaryCase(c,signal,data.strip);
+  const territory = coronaryCase(c,signal,data.strip,entry.example);
   const hasRhythm = rhythmCase(c);
-  const clock = hasRhythm || territory ? rhythmClock(c,signal) : null;
+  const clock = hasRhythm || territory ? rhythmClock(c,signal,!!territory?.initial.motion) : null;
   let sequence = hasRhythm && !territory && (!entry.focus || !data.strip);
   const motion = data.strip ? leadMotion(c,signal,data.strip) : null;
   let view: View = "heart";
@@ -95,7 +96,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     if (!asking) lastPhase = "";
     paint(player?.current ?? null);
   },territory?.initial);
-  const coronary = territory && data.strip && mountCoronary(map,territory,data.strip,next=>{
+  const coronary = territory && data.strip && clock && mountCoronary(map,territory,data.strip,clock,i=>player?.seek(i),next=>{
     heart.setPerfusion(next);
     scene?.showPerfusion(next);
   });
@@ -404,7 +405,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   if (player && data.strip && motion) {
     const requested = entry.time === undefined ? -1 : Math.round((entry.time - data.strip.start) * data.strip.fs);
     const stop = motion.stops[entry.focus === "before" ? 0 : entry.focus === "after" ? 2 : 1] ?? motion.stops[1];
-    const target = entry.focus === "j" ? data.strip.qrsEnd : !entry.focus && territory ? territory.focus : stop.index;
+    const focus = entry.example && coronary?.peak!==undefined ? coronary.peak : territory?.focus;
+    const target = entry.focus === "j" ? data.strip.qrsEnd : !entry.focus && focus!==undefined ? focus : stop.index;
     player.seek(requested >= 0 && requested < motion.frames.length ? requested : target);
   }
   dialog.scrollTop = 0;

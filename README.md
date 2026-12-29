@@ -1,6 +1,12 @@
-# ECG Lab — v1.10.0
+# ECG Lab — v1.11.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Movimiento regional
+
+En un infarto focal, abre **Explorar → Caso → Ver sístole**. Compara **Normal**, **Hipocinesia**, **Acinesia** y **Discinesia** en la misma muestra y vuelve a **Ver reposo**. La curva bajo el ECG indica el desplazamiento local simulado. El ECG aporta los tiempos del latido. La elección del patrón es un ejercicio docente.
+
+Para abrir directamente la comparación en sístole, añade `?caso=anterior&explorar=V3&movimiento=discinesia`. La [guía de movimiento regional](docs/movimiento-regional.md) explica el reloj, los ejemplos disponibles y sus límites.
 
 ## Mapa coronario
 

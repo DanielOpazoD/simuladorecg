@@ -91,8 +91,8 @@ export function coronaryView(p:Perfusion|null) {
 
 // Cubic centerline pinned to the local tangent planes of the mesh. The
 // highlighted tubes share the heart's vertex shader and its deformation.
-export function coronaryTubes(points:Float32Array, normals:Float32Array, artery:Artery) {
-  const vertices:number[]=[], direction:number[]=[], faces:number[]=[];
+export function coronaryTubes(points:Float32Array, normals:Float32Array, artery:Artery, field?:Float32Array) {
+  const vertices:number[]=[], direction:number[]=[], faces:number[]=[], motion:number[]=[];
   function project(x:number,y:number,z:number):Point {
     let best=Infinity, k=0;
     for (let i=0;i<points.length;i+=3) {
@@ -101,7 +101,16 @@ export function coronaryTubes(points:Float32Array, normals:Float32Array, artery:
     }
     const nx=normals[k],ny=normals[k+1],nz=normals[k+2];
     const lift=.24-(x-points[k])*nx-(y-points[k+1])*ny-(z-points[k+2])*nz;
-    return [x+lift*nx,y+lift*ny,z+lift*nz];
+    const center:Point=[x+lift*nx,y+lift*ny,z+lift*nz];
+    if (field) {
+      // Evaluate the wall field at the projected vessel centre. Keep the
+      // whole cross-section on this sample as the ventricular surface moves.
+      const j=4*(k/3);
+      let value=field[j];
+      for (let a=0;a<3;a++) value+=field[j+1+a]*(center[a]-points[k+a]);
+      for (let a=0;a<sides;a++) motion.push(Math.max(0,Math.min(1,value)),0,0,0);
+    }
+    return center;
   }
   const sides=10;
   for (const {path,radius} of routes[artery]) {
@@ -135,5 +144,6 @@ export function coronaryTubes(points:Float32Array, normals:Float32Array, artery:
       }
     });
   }
-  return {points:new Float32Array(vertices),normals:new Float32Array(direction),indices:new Uint32Array(faces)};
+  return {points:new Float32Array(vertices),normals:new Float32Array(direction),indices:new Uint32Array(faces),
+    motion:field?new Float32Array(motion):null};
 }

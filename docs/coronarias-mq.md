@@ -16,7 +16,7 @@ Las capas del caso se activan en `escena=ritmo` mediante el campo opcional `perf
 - **Ámbar.** Región docente del ventrículo. El tono más pálido identifica la fase crónica y la intensidad menor distingue una zona en riesgo. La textura, la iluminación y el borde suavizado no miden gravedad, espesor ni flujo.
 - **Turquesa.** Familia arterial elegida en el simulador. Se conserva la anatomía de las ramas del modelo, incluida su descendente posterior dependiente de la coronaria derecha. Elegir otra arteria de referencia no reconstruye una dominancia distinta ni sitúa una lesión puntual.
 - **Etiquetas.** Nombres de las arterias principales. El atlas decide qué puntos se ven al girar o abrir el corazón. En la vista exterior con las capas activas se oculta el dibujo de las vías de conducción para distinguir los vasos.
-- **Tiempo.** La malla se deforma con el reloj de la escena. No se simula una circulación, una alteración segmentaria de la contractilidad ni la evolución del tejido durante un solo latido.
+- **Tiempo.** La malla se deforma con el reloj de la escena. La versión 1.11.0 incorpora [movimiento regional opcional](movimiento-mq.md) en los escenarios focales. La circulación y la evolución del tejido quedan fuera del modelo.
 
 La región difusa representa una franja subendocárdica del VI. Se aprecia mejor en el corte. Si el caso no define una arteria o una distribución focal, se omite ese color.
 

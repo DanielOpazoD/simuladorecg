@@ -1,3 +1,4 @@
+import { teachingContraction } from "./wall-motion";
 import { flutterPatient } from "../engine/realistic/atrial-flutter";
 import { usesRealisticBase } from "../engine/realistic/scope";
 import type { AtrialEvent, Beat, ECGCase, Signal } from "../engine/types";
@@ -107,7 +108,7 @@ function ventricularMotion(ms: number, nextRR: number) {
 }
 
 /** Absolute sample indices. No wall clock, voltage delineation, repetition or interpolation across pauses. */
-export function rhythmClock(c: ECGCase, s: Signal) {
+export function rhythmClock(c: ECGCase, s: Signal, regional = false) {
   const { fs } = s, { beats, atria } = s.events;
   const length = Math.min(s.leads.I.length, Math.floor(Math.min(s.duration, 10) * fs));
   const sampleOf = (time: number) => Math.round(time * fs);
@@ -133,6 +134,7 @@ export function rhythmClock(c: ECGCase, s: Signal) {
     return {
       index, kind: b.kind, start,
       j: sampleOf(b.time + (b.qrs ?? 0)), end: sampleOf(b.time + (b.qt ?? b.qrs ?? 0)),
+      period: next ? next.time - b.time : b.rr,
       nextRR: next ? ms(sampleOf(next.time) - start) : Infinity,
     };
   }
@@ -156,7 +158,10 @@ export function rhythmClock(c: ECGCase, s: Signal) {
         ? (sample - p.start) / (p.target - p.start) : null,
       // Preserve the same tissue map through T. The renderer lights fibres only up to J.
       branch: q?.kind === "normal" && v !== null ? branch : "none",
-      squeeze: q ? ventricularMotion(ms(sample - q.start), q.nextRR) : 0,
+      // Only focal, uncomplicated teaching cycles use the longer echo
+      // envelope. The other scenes retain the MQ1995 rhythm mechanics.
+      squeeze: !q ? 0 : regional ? teachingContraction((sample-q.start)/fs,q.period)
+        : ventricularMotion(ms(sample - q.start), q.nextRR),
       kick: p ? atrialMotion(ms(sample - p.start)) : 0,
       beatIndex: q?.index ?? null,
       atrialIndex: p?.index ?? null,

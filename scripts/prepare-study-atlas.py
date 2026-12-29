@@ -42,6 +42,11 @@ utiliza las superficies, los ejes y la deformación de MQ1995. Los sectores
 añadidos son orientativos. La selección de una arteria procede del caso o
 de una hipótesis didáctica y no demuestra una oclusión.
 
+El 29 de diciembre de 2026 se añadió al visor del caso la comparación
+didáctica de cuatro patrones de movimiento regional sobre la malla
+original. La deformación es ilustrativa e independiente de los voltajes.
+El atlas autónomo conserva su mecánica original.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 
@@ -123,7 +128,7 @@ y `spaccato` para la capa subendocárdica. Por ejemplo, dentro del mensaje
 anterior se puede añadir el siguiente campo.
 
 ```js
-perfusion: {{wall:"anterior", artery:"lad", layer:"both", phase:"acute", reset:0}}
+perfusion: {{wall:"anterior", artery:"lad", layer:"both", phase:"acute", reset:0, motion:"hypo"}}
 ```
 
 - `wall` selecciona `anterior`, `inferior`, `lateral`, `posterior`,
@@ -134,6 +139,17 @@ perfusion: {{wall:"anterior", artery:"lad", layer:"both", phase:"acute", reset:0
 - `phase` admite `acute`, `chronic` o `risk`. El matiz o la intensidad
   sirven para distinguir contextos docentes. No miden flujo ni extensión.
 - `reset` es un entero no negativo. Cámbialo para volver a orientar la cámara.
+- `motion` es opcional. Admite `normal` (predeterminado), `hypo`, `akinetic`
+  o `dyskinetic`. Solo actúa en paredes focales agudas o crónicas. El color y
+  la visibilidad de las capas no intervienen en el desplazamiento.
+
+Para comparar movimientos, mantén el mismo mensaje de activación ventricular,
+con `ventricular:"normal"` y `squeeze:1`, y varía solo `motion`. Con
+`squeeze:0` las formas vuelven a coincidir. En el núcleo de la pared se
+multiplica la excursión radial original por 1, 0,4, 0 o −0,35. La traslación
+longitudinal y la torsión se conservan. Los factores son elecciones gráficas.
+El simulador no infiere un grado del ECG ni calcula perfusión, engrosamiento,
+volúmenes, fracción de eyección ni deformación clínica.
 
 La región está expresada en el sistema cardíaco de `src/model.js`. El color
 arterial se aplica a componentes de la malla `arterie` de `src/forme.dati.js`

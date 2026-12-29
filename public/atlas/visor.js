@@ -93,6 +93,7 @@
   function validPerfusion(p) {
     return p === undefined || !!p && walls.includes(p.wall) && arteries.includes(p.artery) &&
       ['both','wall','artery','off'].includes(p.layer) && phases.includes(p.phase) &&
+      (p.motion === undefined || (typeof p.motion === 'string' && Object.hasOwn(excursion,p.motion))) &&
       Number.isSafeInteger(p.reset) && p.reset >= 0;
   }
 
@@ -164,6 +165,123 @@
       em=em*(1.-a*.48)+vec3(.34,.14,.018)*a*(1.-.45*risk)+vec3(.40,.26,.055)*border;
     }
   `;
+  // One signed radial excursion relative to the atlas' unmodified beat.
+  // Teaching gains only. Long-axis translation and torsion stay passive.
+  const excursion = { normal:1, hypo:.4, akinetic:0, dyskinetic:-.35 };
+
+  // Same rest frame and sector centres as the amber wall. Broader margins
+  // than the colour: an abrupt radial step would fold the outer surface and
+  // detach the vessels. Outside the centre, neighbouring tissue tethers it.
+  const smooth = (a,b,x) => {
+    const f = Math.min(1,Math.max(0,(x-a)/(b-a)));
+    return f*f*(3-2*f);
+  };
+  function regionalWeight(name,x,y,z) {
+    x-=2.4; y+=.1; z-=1.4;
+    const s=.4783832*x-.6318089*y+.6098910*z;
+    if (s<=.3) return 0;
+    const u=-.6653005*x+.1925524*y+.7213174*z;
+    const w=-.5731708*x-.7508269*y-.3282289*z;
+    const lv=Math.sqrt(((s-1)/7.8)**2+(u*u+w*w)/(3.4*3.4));
+    const base=smooth(.3,1.9,s);
+    if (name==='rv') return smooth(1.055,1.29,lv)*smooth(.6,2,u)*base*(1-smooth(5.5,6.9,s));
+    const left=1-smooth(1.04,1.67,lv);
+    const theta=Math.atan2(w,u)*180/Math.PI;
+    const sector=(center,half)=>1-smooth(half-20,half+20,Math.abs((theta-center+540)%360-180));
+    const apex=smooth(6.45,7.95,s);
+    switch (name) {
+      case 'anterior': return left*base*Math.max(apex,sector(299,75));
+      case 'inferior': return left*smooth(1.65,3.25,s)*(1-smooth(7.65,8.7,s))*sector(91,56);
+      case 'lateral': return left*base*(1-apex)*sector(202,43);
+      case 'posterior': return left*base*(1-smooth(4.1,5.8,s))*sector(124,37);
+      case 'posterolateral': return left*base*(1-smooth(4.85,6.65,s))*sector(166,49);
+      default: return 0;
+    }
+  }
+
+  // The original shader computes normals by evaluating deform() at two
+  // neighbouring points. Supply the local gradient for those samples too.
+  function regionalField(geometry,name,THREE) {
+    const pos=geometry.attributes.position, h=.025;
+    const field=new Float32Array(4*pos.count);
+    for (let i=0;i<pos.count;i++) {
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+      const a=regionalWeight(name,x,y,z);
+      field[4*i]=a;
+      if (a<=0 || a>=1) continue;
+      field[4*i+1]=(regionalWeight(name,x+h,y,z)-regionalWeight(name,x-h,y,z))/(2*h);
+      field[4*i+2]=(regionalWeight(name,x,y+h,z)-regionalWeight(name,x,y-h,z))/(2*h);
+      field[4*i+3]=(regionalWeight(name,x,y,z+h)-regionalWeight(name,x,y,z-h))/(2*h);
+    }
+    const attr=geometry.attributes.aRegion;
+    if (attr) { attr.array.set(field); attr.needsUpdate=true; }
+    else geometry.setAttribute('aRegion',new THREE.BufferAttribute(field,4));
+  }
+
+  function regionalDriver(engine) {
+    const { THREE, heart, cond, ETIS, defJ }=engine;
+    const loss={value:0}, fields=new Map(), materials=new Set();
+    const token='float f=q/max(r,1e-4)';
+    function attach(node) {
+      const mat=node.material;
+      if (!mat) return;
+      const key=mat.customProgramCacheKey();
+      if (!['k0-territory','k3-territory','k4grasso-territory','k2-coronary','k2vena'].includes(key)
+          && !mat.vertexShader?.includes(token)) return;
+      fields.set(node.geometry,null);
+      if (materials.has(mat)) return;
+      materials.add(mat);
+      const original=mat.onBeforeCompile;
+      mat.customProgramCacheKey=()=>'regional-'+key;
+      mat.onBeforeCompile=(shader,renderer)=>{
+        original.call(mat,shader,renderer);
+        if (!shader.vertexShader.includes(token)) throw Error('Geometría de MQ incompatible');
+        shader.uniforms.uCaseLoss=loss;
+        shader.vertexShader='attribute vec4 aRegion;uniform float uCaseLoss;\n'+
+          shader.vertexShader.replace(token,`
+            if (uCaseLoss!=0. && uK>0.) {
+              float wt=clamp(aRegion.x+dot(aRegion.yzw,p0-position),0.,1.);
+              q+=uCaseLoss*wt*(r-q);
+            }
+            ${token}`);
+      };
+      mat.needsUpdate=true;
+    }
+    heart.traverse(attach);
+    cond.g.traverse(attach);
+
+    // MQ projects a moving label as defJ(point)+point.t. Correct only the
+    // offset of coronary anchors, in the already twisted radial direction.
+    const axis=new THREE.Vector3(.4783832,-.6318089,.6098910).normalize();
+    const radial=p=>{
+      const d=new THREE.Vector3(p[0]-2.4,p[1]+.1,p[2]-1.4);
+      return d.addScaledVector(axis,-d.dot(axis));
+    };
+    let name;
+    for (const label of ETIS) if (label.g==='coronarie') for (const point of label.pt) {
+      const {p,t}=point, rest=radial(p).length();
+      Object.defineProperty(point,'t',{get() {
+        if (!loss.value) return t;
+        const k=loss.value*regionalWeight(name,...p);
+        if (!k) return t;
+        const d=radial(defJ(p)), r=d.length();
+        d.multiplyScalar(k*(rest-r)/Math.max(r,1e-4));
+        return [t[0]+d.x,t[1]+d.y,t[2]+d.z];
+      }});
+    }
+
+    return p=>{
+      name=p?.wall;
+      loss.value=!p || p.phase==='risk' || name==='none' || name==='diffuse' ? 0 : 1-excursion[p.motion??'normal'];
+      // The cross-section is tessellated lazily. Wait for its TAC attributes.
+      for (const [geometry,previous] of fields) {
+        if (previous===name || !geometry.attributes.aD) continue;
+        regionalField(geometry,name,THREE);
+        fields.set(geometry,name);
+      }
+    };
+  }
+
   function perfusionDriver(engine) {
     const { THREE, heart, cam, ctl, st } = engine;
     const wall = { value:new THREE.Vector2() }, artery = { value:new THREE.Vector3() };
@@ -206,12 +324,15 @@
     };
     const branches = { lad:views.anterior, rca:views.rv, lcx:views.lateral };
     const center = byId('n-centro'), normalCenter = center.onclick;
-    let focus, previousReset, previousMode;
+    let focus, previousReset, previousMode, regional;
     function orient() {
       if (!focus) return normalCenter();
       // Set the camera AND its goal together. No animated spin or brief
       // flash of the wrong wall before the first frame is acknowledged.
-      const dir = st.mode==='spaccato' ? [.24,.71,1.04] :
+      // In the regional comparison, put the anterior free wall in profile.
+      // Switching motion at a fixed ECG sample must never rotate the camera.
+      const profile = focus.wall==='anterior' && focus.phase!=='risk' && focus.motion!==undefined;
+      const dir = st.mode==='spaccato' ? [.24,.71,1.04] : profile ? [.42,.16,.99] :
         views[focus.wall] || branches[focus.artery] || [.3,.15,1];
       const front = focus.wall==='anterior' && st.mode!=='spaccato';
       const dist = (front ? 41 : 36) * Math.max(1,1/cam.aspect);
@@ -225,6 +346,8 @@
     }
     center.onclick = orient;
     return p => {
+      if (p?.motion !== undefined) regional ??= regionalDriver(engine);
+      regional?.(p);
       const showWall = p && (p.layer==='both' || p.layer==='wall');
       const showVessel = p && (p.layer==='both' || p.layer==='artery');
       wall.value.set(showWall ? walls.indexOf(p.wall) : 0, p ? phases.indexOf(p.phase) : 0);

@@ -1,6 +1,8 @@
 import { LEADS, type ECGCase, type Lead, type Signal } from "../engine/types";
 import { esc } from "./helpers";
 import "./teaching-echo.css";
+import { ECHO_DELAY_S, teachingContraction } from "./wall-motion";
+export { ECHO_DELAY_S, teachingContraction };
 
 export type EchoView = "PLAX" | "PSAX" | "A4C" | "A2C";
 export type WallMotion = "normal" | "hypo" | "aki" | "dys";
@@ -19,7 +21,6 @@ export const ECHO_VIEWS: Record<EchoView, { name: string; walls: readonly (reado
   A2C: { name: "Apical de dos cámaras", walls: [[4, 10, 15], [1, 7, 13]], segments: [4, 10, 15, 1, 7, 13], caption: "Pared inferior y anterior, desde la base hasta el ápex." },
 };
 export const MOTION_NAMES: Record<WallMotion, string> = { normal: "Conservada", hypo: "Hipocinesia", aki: "Acinesia", dys: "Discinesia" };
-export const ECHO_DELAY_S = .08;
 export interface EchoScenario { available: boolean; reason: string; name: string; affected: readonly number[]; motion: Record<number, WallMotion> }
 
 /** No ECG amplitudes, phase clock, numerical ST or sampled waveform enter this assignment. */
@@ -56,12 +57,6 @@ export function teachingEchoCycle(signal: Signal, beatIndex: number): EchoCycle 
   return { start: beat.time, end, rr };
 }
 
-/** A smooth illustrative envelope: starts80ms after QRS, no relation to measured EF or QT. */
-export function teachingContraction(elapsed: number, rr: number): number {
-  if (!Number.isFinite(elapsed) || !Number.isFinite(rr) || rr < .3 || elapsed <= ECHO_DELAY_S || elapsed >= rr) return 0;
-  const end = Math.min(.48, rr * .70), u = (elapsed - ECHO_DELAY_S) / (end - ECHO_DELAY_S);
-  return u >= 1 ? 0 : Math.sin(Math.PI * Math.max(0, u)) ** 2;
-}
 export function wallGeometry(motion: WallMotion, contraction: number): { excursion: number; thickness: number } {
   const f = Math.max(0, Math.min(1, Number.isFinite(contraction) ? contraction : 0));
   // Original visual parameters, not clinical thresholds or volume measurements.

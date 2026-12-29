@@ -1,5 +1,6 @@
 import type { Perfusion } from "./coronary-case";
 import { coronaryTubes, coronaryView, wallMap } from "./heart-coronaries";
+import { excursionLoss, motionField } from "./heart-motion";
 import type { MotionFrame } from "./lead-map-motion";
 import type { RhythmState } from "./rhythm-clock";
 
@@ -20,6 +21,9 @@ in vec3 normal;
 in float region;
 in float shade;
 in float wall;
+in vec4 mechanics;
+uniform float loss;
+uniform bool highlight;
 out float territory;
 uniform vec2 rotation;
 uniform vec2 scale;
@@ -96,15 +100,26 @@ void main() {
   float weight = contraction*(1.-smoothstep(65.,124.,height));
   float twist = .14*weight*(1.-2.*smoothstep(8.,92.,height));
   p += weight*(axis*(7.-.11*height) - .135*radial) + twist*cross(axis,radial);
+  vec3 localNormal = normal;
+  if (loss>0. && mechanics.x>0. && weight>0.) {
+    // Split the original radial scale + twist into its magnitude and angle.
+    // Keep passive rotation, remove part (or more than all) of the active
+    // radial and long-axis excursion, using the SAME sampled contraction.
+    vec2 polar = vec2(1.-.135*weight,twist);
+    vec3 contracted = polar.x*radial + twist*cross(axis,radial);
+    vec3 excursion = contracted*(1./length(polar)-1.) - weight*axis*(7.-.11*height);
+    p += loss*mechanics.x*excursion;
+    localNormal -= loss*dot(normal,excursion)*mechanics.yzw;
+  }
   if (rhythm.x>=0. && cycle.z>0.) {
     vec3 atria = shorten(vec3(-48.,1.,14.)) + shorten(vec3(-13.,33.,39.));
     p += .10*cycle.z*smoothstep(85.,105.,height)*atria;
   }
   vec3 v = orient(p - vec3(-4.,0.,7.));
   gl_Position = vec4(v.xy*scale, -v.z/170.,1.);
-  n = normalize(orient(normal + twist*cross(axis,normal)));
+  n = normalize(orient(localNormal + twist*cross(axis,localNormal)));
   occlusion = shade;
-  territory = wall;
+  territory = highlight ? wall : 0.;
   int id = int(region+.5);
   bool left = id==1 || id==3 || id==5 || id==7;
   bool chamber = id<=4;
@@ -153,7 +168,7 @@ void main() {
     return;
   }
   // Reserve gold and mint for anatomical marks. The electrical wavefront
-  // remains visible as a lightness change, with no simulated wall-motion loss.
+  // remains visible as a lightness change, independent of local shortening.
   if (overlay!=0) {
     vec3 gold = overlay==2 ? vec3(.98,.79,.53) : vec3(1.,.68,.14);
     float strength = overlay==3 ? .74 : 1.;
@@ -255,38 +270,47 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
   const uniform = (key:string) => gl.getUniformLocation(program,key);
   const rotation=uniform("rotation"), scale=uniform("scale"), cycle=uniform("cycle"), rhythm=uniform("rhythm");
   const overlay=uniform("overlay"), vessel=uniform("vessel");
+  const loss=uniform("loss"), highlight=uniform("highlight");
   const vessels = new Map<string,{vao:WebGLVertexArrayObject;count:number}>();
-  const maps = new Map<string,Float32Array>();
   let shown:Perfusion["wall"] | null = null;
-  const wallBuffer = gl.createBuffer()!;
-  buffers.push(wallBuffer);
+  let field:Float32Array | undefined;
+  const wallBuffer=gl.createBuffer()!, motionBuffer=gl.createBuffer()!;
+  buffers.push(wallBuffer,motionBuffer);
+  function setField(name:string, buffer:WebGLBuffer, values:Float32Array<ArrayBuffer> | undefined, size:number) {
+    const loc=gl.getAttribLocation(program,name);
+    if (!values) { gl.disableVertexAttribArray(loc); return; }
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc,size,gl.FLOAT,false,0,0);
+  }
   function drawOverlay(p:Perfusion|null) {
-    const wall = p && (p.layer==="wall" || p.layer==="both") ? p.wall : "none";
+    const wall = p?.wall ?? "none";
     const artery = p && (p.layer==="artery" || p.layer==="both") ? p.artery : "none";
     if (wall!==shown) {
       shown=wall;
-      const loc=gl.getAttribLocation(program,"wall");
-      if (wall==="none" || wall==="diffuse") gl.disableVertexAttribArray(loc);
-      else {
-        if (!maps.has(wall)) maps.set(wall,wallMap(points,regions,wall));
-        gl.bindBuffer(gl.ARRAY_BUFFER,wallBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER,maps.get(wall)!,gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc,1,gl.FLOAT,false,0,0);
-      }
+      const color=wall==="none" || wall==="diffuse"?undefined:wallMap(points,regions,wall);
+      const motion=color?motionField(points,indices,color):undefined;
+      field=motion;
+      setField("wall",wallBuffer,color,1);
+      setField("mechanics",motionBuffer,motion,4);
     }
+    gl.uniform1f(loss,excursionLoss(p));
+    gl.uniform1i(highlight,Number(p?.layer==="wall" || p?.layer==="both"));
     // Keep the electrical cue neutral when both anatomical layers are hidden.
     gl.uniform1i(overlay,!p?0:p.phase==="acute"?1:p.phase==="chronic"?2:3);
     gl.drawElements(gl.TRIANGLES,elements,gl.UNSIGNED_INT,0);
     if (artery==="none") return;
-    let route = vessels.get(artery);
+    const routeKey=wall+"/"+artery;
+    let route = vessels.get(routeKey);
     if (!route) {
-      const tubes=coronaryTubes(points,normals,artery);
+      const tubes=coronaryTubes(points,normals,artery,field);
       route={vao:gl.createVertexArray()!,count:tubes.indices.length};
-      vessels.set(artery,route);
+      vessels.set(routeKey,route);
       gl.bindVertexArray(route.vao);
       attribute("point",tubes.points,3);
       attribute("normal",tubes.normals,3);
+      if (tubes.motion) attribute("mechanics",tubes.motion,4);
       buffer(gl.ELEMENT_ARRAY_BUFFER,tubes.indices);
     } else gl.bindVertexArray(route.vao);
     gl.uniform1i(vessel,1);
@@ -370,7 +394,7 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
     setPerfusion(next:Perfusion|null) {
       const resetView = next?.reset!==perfusion?.reset || next?.wall!==perfusion?.wall;
       if (!resetView && next?.phase===perfusion?.phase && next?.layer===perfusion?.layer &&
-          next?.artery===perfusion?.artery) return;
+          next?.artery===perfusion?.artery && next?.motion===perfusion?.motion) return;
       const centered = yaw===start.yaw && pitch===start.pitch;
       start=coronaryView(next);
       if (resetView || centered) { yaw=start.yaw; pitch=start.pitch; }
