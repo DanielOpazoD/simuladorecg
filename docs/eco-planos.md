@@ -1,5 +1,7 @@
 # Ecocardiografía docente en el mapa coronario
 
+La tabla describe los planos de referencia. Desde 1.13, al [desplazar el corte](corte-eco.md) cambia la intersección con el tejido. Consulta el [marco anatómico](corte-anatomia.md) de la nueva vista. Las descripciones del dibujo paramétrico corresponden al esquema de respaldo.
+
 ## Ficha previa de alcance
 
 1. **Defecto y aprendizaje.** En la revisión `1ca57fb` el corazón se deforma según el ejemplo regional. El ejercicio de eco independiente tiene otro contexto. Al cambiar de vista se podría confundir una pared ausente del plano con una contracción conservada o tomar el ECG por un predictor del eco.

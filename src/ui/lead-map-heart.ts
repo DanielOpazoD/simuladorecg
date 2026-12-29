@@ -1,10 +1,13 @@
 import type { Perfusion } from "./coronary-case";
+import type { EchoSlice } from "./echo-space";
 import { coronaryTubes, coronaryView, wallMap } from "./heart-coronaries";
 import { excursionLoss, motionField } from "./heart-motion";
+import { cornerRadius, heartSlice, sliceField, sliceView } from "./heart-slice";
 import type { MotionFrame } from "./lead-map-motion";
 import type { RhythmState } from "./rhythm-clock";
 
 type HeartFrame = MotionFrame | RhythmState | null;
+type Plane = ReturnType<typeof heartSlice>;
 
 // Shader modes: 0 silent, 1 timing only, 2 ordered, 3 fibrillation, 4 flutter.
 const atrialMode: Record<RhythmState["atrial"], number> = {
@@ -27,6 +30,11 @@ uniform bool highlight;
 out float territory;
 uniform vec2 rotation;
 uniform vec2 scale;
+uniform highp int cutPass;
+uniform vec3 cutCenter;
+uniform mat3 cutBasis;
+uniform vec2 cutHalf;
+out vec3 cut;
 uniform vec4 cycle;
 // Case time in seconds (-1 for the single-beat view), atrial and ventricular
 // display modes, and the mesh label of the ventricle activated later.
@@ -44,6 +52,10 @@ vec3 orient(vec3 p) {
   v.xz = turn(rotation.x) * v.xz;
   v.yz = turn(rotation.y) * v.yz;
   return v;
+}
+vec4 projectHeart(vec3 p) {
+  vec3 v = orient(p - vec3(-4.,0.,7.));
+  return vec4(v.xy*scale,-v.z/170.,1.);
 }
 // Local shortening towards the two mean atrial vertex positions, with a
 // continuous falloff near the vessels and AV plane on this single surface.
@@ -89,6 +101,12 @@ void activity(int id, float progress, float delay) {
   excitation = smoothstep(-.1,.06,time)*remaining;
 }
 void main() {
+  if (cutPass==2) {
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1)*2.-1.;
+    cut = vec3(corner*cutHalf,0.);
+    gl_Position = projectHeart(cutCenter + cutBasis*cut);
+    return;
+  }
   vec3 p = point;
   float contraction = cycle.w;
   // Radial shortening and opposed basal/apical rotation around the long
@@ -115,8 +133,9 @@ void main() {
     vec3 atria = shorten(vec3(-48.,1.,14.)) + shorten(vec3(-13.,33.,39.));
     p += .10*cycle.z*smoothstep(85.,105.,height)*atria;
   }
-  vec3 v = orient(p - vec3(-4.,0.,7.));
-  gl_Position = vec4(v.xy*scale, -v.z/170.,1.);
+  gl_Position = projectHeart(p);
+  // Interpolate signed plane distance on the displaced triangles in LPS.
+  cut = cutPass==1 ? transpose(cutBasis)*(p-cutCenter) : vec3(0.);
   n = normalize(orient(localNormal + twist*cross(axis,localNormal)));
   occlusion = shade;
   territory = highlight ? wall : 0.;
@@ -152,10 +171,38 @@ in float front;
 in float excitation;
 in float territory;
 uniform bool vessel;
+in vec3 cut;
+uniform vec2 cutHalf;
+uniform float cutRatio;
+uniform highp int cutPass;
 // 0 = original activation, 1 = acute, 2 = old infarct, 3 = at risk.
 uniform int overlay;
 out vec4 pixel;
+float edgeDistance() {
+  const float radius = ${cornerRadius.toFixed(1)};
+  vec2 d = abs(cut.xy)-cutHalf+radius;
+  return length(max(d,0.)) + min(max(d.x,d.y),0.) - radius;
+}
+float mmPerPixel(float d) {
+  return max(.001,length(vec2(dFdx(d),dFdy(d)))*cutRatio);
+}
+vec3 section(vec3 color) {
+  if (cutPass==0) return color;
+  float distancePx = abs(cut.z)/min(2.5,mmPerPixel(cut.z));
+  if (edgeDistance()>0.) return color;
+  color = mix(color,vec3(.01,.38,.36),.68*(1.-smoothstep(1.,2.,distancePx)));
+  return mix(color,vec3(.67,1.,.94),1.-smoothstep(.55,1.25,distancePx));
+}
 void main() {
+  if (cutPass==2) {
+    float d = edgeDistance();
+    float width = mmPerPixel(d);
+    float inside = 1.-smoothstep(-.5*width,.5*width,d);
+    float edge = smoothstep(-1.7*width,-.65*width,d);
+    vec3 color = mix(vec3(.20,.86,.78),vec3(.03,.55,.54),edge);
+    pixel = vec4(color,inside*mix(.16,.94,edge));
+    return;
+  }
   vec3 normal = normalize(n);
   vec3 light = normalize(vec3(-.45,.74,.68));
   float diffuse = max(0.,dot(light,normal));
@@ -175,14 +222,14 @@ void main() {
     vec3 color=mix(base,gold,territory*strength);
     color *= (.59+.4*diffuse+.16*bounce+.16*excitation)*occlusion;
     color += vec3(.18,.15,.13)*(spec+rim*.65+front*.72);
-    pixel = vec4(color,1.);
+    pixel = vec4(section(color),1.);
     return;
   }
   vec3 color = mix(base,vec3(.09,.65,.58),excitation*.92);
   color = color*(.57+.46*diffuse+.13*bounce)*occlusion;
   color += vec3(.19,.155,.13)*(spec+rim*.7);
   color = mix(color,vec3(1.,.87,.43),front*.91);
-  pixel = vec4(color,1.);
+  pixel = vec4(section(color),1.);
 }`;
 
 let asset: Promise<ArrayBuffer> | undefined;
@@ -271,6 +318,8 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
   const rotation=uniform("rotation"), scale=uniform("scale"), cycle=uniform("cycle"), rhythm=uniform("rhythm");
   const overlay=uniform("overlay"), vessel=uniform("vessel");
   const loss=uniform("loss"), highlight=uniform("highlight");
+  const cutPass=uniform("cutPass"), cutRatio=uniform("cutRatio");
+  const cutCenter=uniform("cutCenter"), cutBasis=uniform("cutBasis"), cutHalf=uniform("cutHalf");
   const vessels = new Map<string,{vao:WebGLVertexArrayObject;count:number}>();
   let shown:Perfusion["wall"] | null = null;
   let field:Float32Array | undefined;
@@ -321,12 +370,12 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
   gl.uniform1i(uniform("spatial"), Number(spatial));
   gl.enable(gl.DEPTH_TEST);
   return {
-    draw(yaw:number, pitch:number, frame:HeartFrame, perfusion:Perfusion|null) {
+    draw(yaw:number, pitch:number, frame:HeartFrame, perfusion:Perfusion|null, plane:Plane|null) {
       const ratio = Math.min(devicePixelRatio,2);
       const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
       if (!w || !h) return;
       if (w!==canvas.width || h!==canvas.height) {canvas.width=w;canvas.height=h;}
-      const dim=Math.min(w,h)/81;
+      const dim=Math.min(w,h)/(plane?sliceField:81);
       gl.viewport(0,0,w,h);
       gl.uniform2f(rotation,yaw,pitch); gl.uniform2f(scale,dim/w,dim/h);
       if (frame && "squeeze" in frame) {
@@ -340,7 +389,24 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
         gl.uniform4f(cycle,frame?.atrial??0,frame?.ventricular??0,frame?.repolarization??0,frame?.contraction??0);
       }
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform1i(cutPass,plane?1:0);
+      if (plane) {
+        gl.uniform1f(cutRatio,ratio);
+        gl.uniform3fv(cutCenter,plane.center);
+        gl.uniformMatrix3fv(cutBasis,false,plane.basis);
+        gl.uniform2fv(cutHalf,plane.half);
+      }
       drawOverlay(perfusion);
+      if (plane) {
+        // Keep depth testing so tissue occludes the far side of the sheet.
+        gl.uniform1i(cutPass,2);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+        gl.disable(gl.BLEND);
+        gl.depthMask(true);
+      }
     },
     dispose() {
       for (const {vao} of vessels.values()) gl.deleteVertexArray(vao);
@@ -355,9 +421,14 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
   const hint=container.querySelector<HTMLElement>(".lm-heart-hint")!;
   const reset=container.querySelector<HTMLButtonElement>("[data-heart-center]")!;
   let perfusion:Perfusion|null = null, start = coronaryView(null);
-  let yaw=start.yaw, pitch=start.pitch, last:HeartFrame=null, disposed=false;
+  let manual:typeof start|null = null, beforeEcho:typeof start|null = null;
+  let last:HeartFrame=null, disposed=false;
   let gpu: ReturnType<typeof renderer> | undefined;
-  const draw=()=>gpu?.draw(yaw,pitch,last,perfusion);
+  let slice:EchoSlice|null = null, plane:Plane|null = null;
+  const draw=()=>{
+    const {yaw,pitch}=manual??start;
+    gpu?.draw(yaw,pitch,last,perfusion,plane);
+  };
   const observer=new ResizeObserver(draw);
   observer.observe(canvas);
   const unavailable=()=> {
@@ -368,11 +439,13 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
     if (disposed) return;
     gpu=renderer(canvas,bytes,spatial);
     draw(); canvas.dataset.ready="true";
-    hint.textContent="Arrastra para girar";
+    hint.textContent=slice?"Gira con las flechas":"Arrastra para girar";
   }).catch(()=>{ if (!disposed) unavailable(); });
   canvas.addEventListener("webglcontextlost",unavailable);
   function rotate(x:number,y:number) {
-    yaw+=x; pitch=Math.max(-1.4,Math.min(1.4,pitch+y));draw();
+    const {yaw,pitch}=manual??start;
+    manual={yaw:yaw+x,pitch:Math.max(-1.4,Math.min(1.4,pitch+y))};
+    draw();
   }
   let x=0,y=0;
   canvas.addEventListener("pointerdown",e=>{
@@ -389,15 +462,31 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
     e.preventDefault();
     rotate(e.key==="ArrowLeft"?.18:e.key==="ArrowRight"?-.18:0,e.key==="ArrowDown"?.18:e.key==="ArrowUp"?-.18:0);
   });
-  reset.onclick=()=>{yaw=start.yaw; pitch=start.pitch;draw();};
+  reset.onclick=()=>{manual=null;draw();};
   return { update(frame:MotionFrame|null) { last=frame;draw(); },
+    setSlice(next:EchoSlice|null) {
+      if (next?.view===slice?.view && next?.offset===slice?.offset) return;
+      if (next && !slice) {
+        beforeEcho=manual;
+        start=sliceView(coronaryView(perfusion));
+      } else if (!next) {
+        manual=beforeEcho;
+        start=coronaryView(perfusion);
+      }
+      slice=next;
+      plane=next?heartSlice(next):null;
+      if(gpu && !canvas.hidden)hint.textContent=next?"Gira con las flechas":"Arrastra para girar";
+      canvas.setAttribute("aria-label",next
+        ?"Corazón en tres dimensiones con plano de corte. Usa las flechas para girar."
+        :"Corazón en tres dimensiones. Arrastra o usa las flechas para girar.");
+      draw();
+    },
     setPerfusion(next:Perfusion|null) {
       const resetView = next?.reset!==perfusion?.reset || next?.wall!==perfusion?.wall;
       if (!resetView && next?.phase===perfusion?.phase && next?.layer===perfusion?.layer &&
           next?.artery===perfusion?.artery && next?.motion===perfusion?.motion) return;
-      const centered = yaw===start.yaw && pitch===start.pitch;
-      start=coronaryView(next);
-      if (resetView || centered) { yaw=start.yaw; pitch=start.pitch; }
+      start=plane?sliceView(coronaryView(next)):coronaryView(next);
+      if (resetView) manual=beforeEcho=null;
       perfusion=next;
       draw();
     },

@@ -1,5 +1,7 @@
 # Eco sincronizada · ECG Lab 1.12
 
+Desde 1.13, [el corte móvil](corte-eco.md) usa un volumen anatómico etiquetado. Este documento describe la versión 1.12 y el esquema de respaldo que se conserva cuando falla la carga del volumen.
+
 ## Ficha previa al cambio
 
 1. **Aprendizaje.** El eco del ejercicio de lectura se estudia por separado, en otro esquema. Intentar compararlo a ojo con el mapa coronario puede confundir un cambio de plano o de fase con la recuperación de una pared.

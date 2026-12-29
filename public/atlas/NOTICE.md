@@ -27,6 +27,11 @@ didáctica de cuatro patrones de movimiento regional sobre la malla
 original. La deformación es ilustrativa e independiente de los voltajes.
 El atlas autónomo conserva su mecánica original.
 
+El 29 de diciembre de 2026 se incorporaron a la escena de ritmo una lámina
+ecocardiográfica móvil y el trazo de su intersección con la superficie
+deformada del corazón. La posición se basa en las referencias anatómicas
+de MQ1995 tras su ajuste al corazón medio de Rodero.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 

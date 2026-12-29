@@ -282,9 +282,89 @@
     };
   }
 
+  // In the pinned MQ model, positions are in cm. The apex is the pole of
+  // lvEpi in model.js. The annular centres are RP.an in tac.punti.js.
+  // Use the displayed, CT-adjusted landmarks rather than the solver axes.
+  function sliceDriver({ THREE, heart, tac }, inverse) {
+    const point = p => new THREE.Vector3(...p).add(new THREE.Vector3(...tac(p)));
+    const apex = point([6.609772,-5.659918,6.767040]);
+    const mitral = point([2.7823,-.7713,.9288]);
+    const tricuspid = point([-.3257,-.3555,3.4156]);
+    const aortic = point([1.6999,1.0319,2.3282]);
+    const origin = apex.clone().lerp(mitral,.5);
+    const base = mitral.clone().sub(apex).normalize();
+    const cross = (a,b) => new THREE.Vector3().crossVectors(a,b).normalize();
+    const anterior = cross(mitral.clone().sub(tricuspid),base);
+    const lateral = cross(base,anterior);
+    const radial = angle => lateral.clone().applyAxisAngle(base,-angle*Math.PI/180);
+    const plax = cross(base,mitral.clone().sub(aortic));
+    // Image axes, positive sweep, centre shift in the image and sheet size.
+    const frames = {
+      A4C: [lateral,base,anterior, -1.8,2.5,13.2,15.2],
+      A2C: [radial(60),base,radial(150), 0,2.5,11,15.2],
+      PLAX:[base,cross(plax,base),plax, 2.5,-1.7,15.2,13.2],
+      PSAX:[radial(30),radial(-60),base.clone().negate(), -1.2,-1.6,12.6,12.4],
+    };
+    const style = { transparent:true, depthWrite:false, toneMapped:false };
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
+      ...style, color:0x32ddc6, opacity:.16, side:THREE.DoubleSide,
+    }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(panel.geometry),
+      new THREE.LineBasicMaterial({ ...style, color:0x078d89, opacity:.9 }));
+    panel.name = 'echo-plane';
+    panel.renderOrder = 1;
+    edges.renderOrder = 2;
+    panel.add(edges);
+    heart.add(panel);
+    const stage = byId('stage');
+    return slice => {
+      if (!slice) {
+        if (!panel.visible) return;
+        panel.visible = false;
+        panel.userData = {};
+        inverse.makeTranslation(0,0,1000);
+        delete stage.dataset.sliceView;
+        delete stage.dataset.sliceOffset;
+        return;
+      }
+      const { view, offset } = slice;
+      if (panel.visible && view===panel.userData.view && offset===panel.userData.offset) return;
+      const [right,down,normal,x,y,w,h] = frames[view];
+      const center = origin.clone().addScaledVector(normal,offset*(view==='PSAX' ? 2.2 : 1.2));
+      panel.visible = true;
+      panel.position.copy(center).addScaledVector(right,x).addScaledVector(down,y);
+      panel.scale.set(w,h,1);
+      panel.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,down,cross(right,down)));
+      panel.updateMatrix();
+      inverse.copy(panel.matrix).invert();
+      panel.userData = { view, offset, center:center.toArray(), normal:normal.toArray() };
+      stage.dataset.sliceView = view;
+      stage.dataset.sliceOffset = String(offset);
+    };
+  }
+
+  // Transform each *moving* vertex to the same unit rectangle that Three
+  // draws. x,y limit the line to that rectangle, z is signed distance in cm.
+  function sliceShader(shader, inverse) {
+    shader.uniforms.uCaseSlice = inverse;
+    shader.vertexShader = 'uniform mat4 uCaseSlice;varying vec3 vCaseSlice;\n'+
+      shader.vertexShader.replace('#include <project_vertex>',`
+        vCaseSlice=(uCaseSlice*vec4(transformed,1.)).xyz;
+        #include <project_vertex>`);
+    shader.fragmentShader = 'varying vec3 vCaseSlice;\n'+
+      shader.fragmentShader.replace('#include <colorspace_fragment>',`
+        float band=clamp(fwidth(vCaseSlice.z),.001,.14);
+        if(max(abs(vCaseSlice.x),abs(vCaseSlice.y))<=.5){
+          float rim=1.-smoothstep(.48*band,1.35*band,abs(vCaseSlice.z));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.407,1.,.863),rim);
+        }
+        #include <colorspace_fragment>`);
+  }
+
   function perfusionDriver(engine) {
     const { THREE, heart, cam, ctl, st } = engine;
     const wall = { value:new THREE.Vector2() }, artery = { value:new THREE.Vector3() };
+    const inverse = { value:new THREE.Matrix4().makeTranslation(0,0,1000) };
     const selected = heart.children.find(node=>node.geometry?.attributes.position.count===5240);
     if (!selected) throw Error('Faltan las coronarias de la escena');
     coronaryGroups(engine,selected.geometry);
@@ -292,9 +372,10 @@
       const mat = node.material;
       if (!mat) return;
       const key = mat.customProgramCacheKey(), vessel = node===selected;
-      if (!vessel && !['k0','k3','k4grasso'].includes(key)) return;
+      const atrium = ['k1','k1foro','k3a'].includes(key);
+      if (!vessel && !atrium && !['k0','k3','k4grasso'].includes(key)) return;
       const original = mat.onBeforeCompile;
-      mat.customProgramCacheKey = () => key+(vessel?'-coronary':'-territory');
+      mat.customProgramCacheKey = () => key+(vessel?'-coronary':atrium?'-slice':'-territory');
       mat.onBeforeCompile = (shader, renderer) => {
         original.call(mat,shader,renderer);
         const token = 'float ao=mix(uVal';
@@ -309,6 +390,8 @@
             totalEmissiveRadiance+=vec3(.012,.53,.38)*ca;
             diffuseColor.a=mix(diffuseColor.a,1.,ca);`);
         } else {
+          sliceShader(shader,inverse);
+          if (atrium) return;
           shader.uniforms.uCaseWall = wall;
           const cover = key==='k3' ? '((fbr||fat||ves)?0.:1.)' : key==='k4grasso' ? '(1.-smoothstep(.03,.25,vE))' : '1.';
           shader.fragmentShader = shader.fragmentShader.replace('void main() {',wallShader+'\nvoid main() {')
@@ -324,7 +407,7 @@
     };
     const branches = { lad:views.anterior, rca:views.rv, lcx:views.lateral };
     const center = byId('n-centro'), normalCenter = center.onclick;
-    let focus, previousReset, previousMode, regional;
+    let focus, previousReset, previousMode, regional, section;
     function orient() {
       if (!focus) return normalCenter();
       // Set the camera AND its goal together. No animated spin or brief
@@ -345,9 +428,11 @@
       engine.redraw();
     }
     center.onclick = orient;
-    return p => {
+    return (p,slice) => {
       if (p?.motion !== undefined) regional ??= regionalDriver(engine);
       regional?.(p);
+      if (slice) section ??= sliceDriver(engine,inverse.value);
+      section?.(slice);
       const showWall = p && (p.layer==='both' || p.layer==='wall');
       const showVessel = p && (p.layer==='both' || p.layer==='artery');
       wall.value.set(showWall ? walls.indexOf(p.wall) : 0, p ? phases.indexOf(p.phase) : 0);
@@ -374,6 +459,8 @@
   const inRange = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
   function validRhythm(m) {
     return m.type === 'mq:rhythm' && validPerfusion(m.perfusion) && m.mode !== 'valvole' && inRange(m.t, 10000) &&
+      (m.slice===undefined || m.perfusion && ['A4C','A2C','PLAX','PSAX'].includes(m.slice?.view) &&
+        Number.isFinite(m.slice.offset) && Math.abs(m.slice.offset)<=1) &&
       (m.a === null || inRange(m.a, m.atrial === 'flutter' ? 1 : 2)) &&
       (m.v === null || inRange(m.v, 2)) && (m.av === null || inRange(m.av, 1)) &&
       inRange(m.kick, 1) && inRange(m.squeeze, 1) &&
@@ -539,7 +626,7 @@
       if (drive && (msg.perfusion || perfuse)) {
         try {
           perfuse ??= perfusionDriver(engine);
-          perfuse(msg.perfusion);
+          perfuse(msg.perfusion,msg.slice);
         } catch (error) { console.error(error); return failed(); }
       }
       if (drive || st.t !== msg.t) {

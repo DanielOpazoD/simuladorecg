@@ -7,7 +7,7 @@ dialog:has(#lead-map[data-eco]) {
 #lead-map[data-eco] #lm-panel { grid-template-columns:60% minmax(0,1fr); }
 #lead-map[data-eco] .lm-diagram {
   display:grid; grid-template-columns:minmax(0,45fr) minmax(0,55fr);
-  grid-template-areas:"region planes" "model field" "model key" "motion motion" "legend legend";
+  grid-template-areas:"region planes" "model field" "model key" "sweep sweep" "motion motion" "legend legend";
   align-content:center; gap:0 14px;
 }
 #lead-map[data-eco] .co-key { grid-area:region; }
@@ -70,13 +70,13 @@ dialog:has(#lead-map[data-eco]) {
 @media(min-width:47.01rem) and (max-width:67rem) {
   #lead-map[data-eco] .lm-diagram {
     grid-template-columns:minmax(0,41fr) minmax(0,59fr);
-    grid-template-areas:"region region" "model field" "key key" "planes planes" "motion motion" "legend legend";
+    grid-template-areas:"region region" "model field" "key key" "planes planes" "sweep sweep" "motion motion" "legend legend";
     --lm-scene-size:clamp(140px,18vw,200px);
   }
   #lead-map[data-eco] #lm-panel { grid-template-columns:55% minmax(0,1fr); }
   #lead-map[data-eco] .lm-layers { flex-wrap:wrap; }
   #lead-map[data-eco] .lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) {
-    grid-template-areas:"region region" "field field" "key key" "planes planes" "motion motion" "model model";
+    grid-template-areas:"region region" "field field" "key key" "planes planes" "sweep sweep" "motion motion" "model model";
     --lm-scene-size:clamp(200px,31vw,279px);
   }
   #lead-map[data-eco] .eco-field { min-height:0; align-self:center; }
@@ -98,14 +98,14 @@ dialog:has(#lead-map[data-eco]) {
   .lm-tabs:has([data-lm-view=echo]) button { flex:auto; padding-inline:0; font-size:clamp(.69rem,3.36vw,.9rem); white-space:nowrap; }
   #lead-map[data-eco] .lm-diagram {
     grid-template-columns:minmax(0,35fr) minmax(0,65fr); padding:0; gap:0 5px;
-    grid-template-areas:"region region" "model field" "key key" "planes planes" "motion motion" "legend legend";
+    grid-template-areas:"region region" "model field" "key key" "planes planes" "sweep sweep" "motion motion" "legend legend";
   }
   #lead-map[data-eco] .lm-layers { display:none; }
   #lead-map[data-eco] .lm-legend { min-height:18px; font-size:.72rem; }
   #lead-map[data-eco] .lm-legend a { min-height:24px; }
   #lead-map[data-eco][data-coronary] .lm-heart[hidden] ~ .co-distribution:not(:empty) { display:none; }
   #lead-map[data-eco] .lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) {
-    grid-template-areas:"region region" "field field" "key key" "planes planes" "motion motion" "model model";
+    grid-template-areas:"region region" "field field" "key key" "planes planes" "sweep sweep" "motion motion" "model model";
     --lm-scene-size:clamp(205px,62vw,288px);
   }
   .eco-key { min-height:32px; font-size:.78rem; gap:12px; }
@@ -117,4 +117,49 @@ dialog:has(#lead-map[data-eco]) {
 }
 @media(forced-colors:active) {
   .eco-planes [aria-pressed=true],[data-eco-guides][aria-pressed=true] { outline:2px solid Highlight; }
+}
+.eco-id { pointer-events:none; }
+.eco-drag,.eco-draggable { touch-action:none; cursor:ew-resize; user-select:none; }
+.eco-drag {
+  position:absolute; inset:35px 0 auto;
+  height:calc(var(--lm-scene-size) - 35px);
+}
+.eco-sweep {
+  grid-area:sweep; display:flex; align-items:center; gap:8px; margin:4px 0;
+  font-size:.83rem; font-weight:550; color:var(--muted);
+}
+.eco-gestures { display:flex; gap:2px; }
+.eco-sweep button {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  min-height:36px; padding:0 10px; border-radius:8px;
+  font:inherit; background:none; color:inherit;
+}
+.eco-sweep button:hover { background:var(--soft); color:var(--accent); }
+.eco-sweep button[aria-pressed=true] { background:var(--lm-mint); color:var(--accent); }
+.eco-sweep [data-eco-center] { min-width:36px; padding:0; }
+.eco-position { min-width:5.3em; text-align:center; font-variant-numeric:tabular-nums; }
+.eco-rail { flex:1; display:grid; place-items:center; position:relative; min-width:0; }
+.eco-rail::before {
+  content:""; position:absolute; height:13px; width:1px; background:var(--muted);
+  opacity:.7; pointer-events:none;
+}
+.eco-rail input[type=range] {
+  background:transparent;
+  height:36px; width:100%; min-width:0; padding:0; margin:0;
+  cursor:ew-resize; accent-color:var(--accent); position:relative;
+}
+.eco-rail input::-webkit-slider-runnable-track { height:4px; background:var(--line); border-radius:3px; }
+.eco-rail input::-webkit-slider-thumb { margin-top:-5px; }
+.eco-rail input::-moz-range-track { height:4px; background:var(--line); border-radius:3px; }
+.eco-rail input:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.eco-sweep .eco-end { font-size:.93em; font-weight:450; }
+@media(max-width:67rem) { .eco-end { display:none; } }
+.lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) :is(.eco-gestures,.eco-drag) { display:none; }
+@media(max-width:67rem) {
+  .eco-sweep { gap:5px; font-size:.78rem; margin:0; }
+  .eco-sweep button { padding:0 7px; }
+  .eco-gestures svg { display:none; }
+}
+@media(forced-colors:active) {
+  .eco-sweep button[aria-pressed=true] { outline:2px solid Highlight; }
 }

@@ -24,6 +24,10 @@ export interface EchoPlane {
   label: string;
 }
 
+export function echoTerritory(wall:Wall):readonly number[] {
+  return wall==="none" || wall==="diffuse" ? [] : examples[wall].lv;
+}
+
 function visibleLabel(view: EchoView, ids: readonly number[], rv: boolean): string {
   if (rv) return "Pared libre del VD";
   if (!ids.length) return "Fuera de plano";

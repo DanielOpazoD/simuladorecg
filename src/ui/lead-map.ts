@@ -106,7 +106,10 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const coronary = territory && data.strip && clock && mountCoronary(map,territory,data.strip,clock,i=>player?.seek(i),next=>{
     heart.setPerfusion(next);
     scene?.showPerfusion(next);
-  },entry.echo);
+  },entry.echo,slice=>{
+    heart.setSlice(slice);
+    scene?.showSlice(slice);
+  });
   const disposeAtlas = mountStudyAtlas(map, c, () => {
     player?.pause();
     rhythm?.pause();

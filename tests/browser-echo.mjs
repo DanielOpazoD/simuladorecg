@@ -21,9 +21,9 @@ const mode=(p,key)=>p.click("[data-wm-mode="+key+"]");
 const plane=(p,key)=>p.click("[data-eco-plane="+key+"]");
 const jump=(p,key)=>p.click("[data-wm-jump="+key+"]");
 
-async function open(browser,query,reduced=false) {
+async function open(browser,query,reduced=false,truncated=false) {
   const p=await browser.newPage({viewport:{width:1536,height:1024},reducedMotion:reduced?"reduce":"no-preference"});
-  p.setDefaultTimeout(30000);
+  p.setDefaultTimeout(90000);
   p.on("pageerror",e=>failures.push([query,e.message]));
   p.on("console",m=>{if(m.type()==="error")failures.push([query,m.text()]);});
   p.on("popup",()=>failures.push([query,"Unexpected new tab"]));
@@ -34,8 +34,10 @@ async function open(browser,query,reduced=false) {
     });
   });
   await p.route("https://fonts.googleapis.com/**",r=>r.fulfill({body:"",contentType:"text/css"}));
+  if(truncated)await p.route("**/anatomy/rodero-mean.runs",r=>r.fulfill({body:Buffer.of(0,1)}));
   await p.goto(new URL(query,base).href,{waitUntil:"domcontentloaded"});
   await p.waitForSelector("#lm-time");
+  if(!truncated && await p.locator(scan).isVisible())await p.waitForSelector(scan+"[data-source=volume]");
   return p;
 }
 
@@ -79,7 +81,7 @@ async function qrsAtPeak(p,peak) {
   return qrs;
 }
 async function fits(p) {
-  const selectors=["#dialog","#lm-panel",".lm-reading",".wm-track",".wm-controls","[data-eco-plane]"];
+  const selectors=[".eco-sweep","#dialog","#lm-panel",".lm-reading",".wm-track",".wm-controls","[data-eco-plane]"];
   assert.deepEqual(await p.evaluate(list=>list.filter(sel=>[...document.querySelectorAll(sel)]
     .some(e=>e.scrollWidth>e.clientWidth+1)),selectors),[]);
 }
@@ -120,6 +122,7 @@ async function fallback(browser) {
   assert.equal(await p.evaluate(()=>document.createElement("canvas").getContext("webgl2")===null),true);
   assert(!(await p.locator(scan).isVisible()));
   await view(p,"echo");
+  await p.waitForSelector(scan+"[data-source=volume]");
   await plane(p,"A2C");
   const peak=await check(p,{plane:"A2C",target:"true",motion:"hypo",squeeze:1,guides:"true"});
   assert.equal(peak.paths.length,2);
@@ -127,6 +130,32 @@ async function fallback(browser) {
   await shot(p,"Eco-sin-WebGL");
   await p.click("[data-eco-guides]");
   const counts=await compare(p,peak,qrs,true);
+  const offset=p.locator("[data-eco-offset]");
+  for(const v of ["PSAX","A4C","PLAX","A2C"]) {
+    await plane(p,v);
+    const center=await image(p);
+    assert.equal(await offset.inputValue(),"0");
+    const positions=new Set([center]);
+    for(const [key,n] of [["ArrowRight",1],["Home",-100],["End",100]]) {
+      await offset.press(key);
+      await check(p,{at:peak.at,paths:peak.paths,plane:v,squeeze:1});
+      assert.equal(await offset.inputValue(),String(n));
+      assert.equal(await p.locator(scan).getAttribute("data-offset"),String(n/100));
+      positions.add(await image(p));
+    }
+    assert.equal(positions.size,4,"Distinct tissue at adjacent and extreme positions in "+v);
+    await p.click("[data-eco-center]");
+    assert.equal(await image(p),center,"Return to reference plane in "+v);
+  }
+  await offset.fill("46");
+  const previous=await image(p);
+  await view(p,"heart");
+  assert(!(await offset.isVisible()));
+  await view(p,"echo");
+  assert.equal(await offset.inputValue(),"46");
+  assert.equal(await image(p),previous);
+  await p.click("[data-eco-center]");
+  results.push({keyboard:true,distinctPositionsPerPlane:4,reversible:true});
   for(const [ms,squeeze] of [[80,0],[180,.5],[280,1],[380,.5],[480,0]]) {
     const at=qrs+ms*peak.fs/1000;
     await p.locator("#lm-time").fill(String(peak.i-peak.at+at));
@@ -160,6 +189,15 @@ async function fallback(browser) {
   assert.equal(await workerReplies(p),replies);
   results.push({id:"inferior",fs:peak.fs,qrs,peak:peak.at,distinctFrames:counts,reduced:true});
   await p.close();
+
+  const offline=await open(browser,"?caso=anterior&explorar=V3&movimiento=hipocinesia&eco=A2C",true,true);
+  await offline.getByText("Esquema fijo · Sin volumen",{exact:true}).waitFor();
+  assert(!await offline.locator("[data-eco-offset]").isVisible());
+  await check(offline,{motion:"hypo",plane:"A2C",target:"true",squeeze:1});
+  await jump(offline,"rest");
+  await check(offline,{motion:"hypo",plane:"A2C",squeeze:0});
+  results.push({truncatedVolume:"fixed scheme",sweepHidden:true});
+  await offline.close();
 
   for(const [id,v] of [["anterior","A2C"],["lateral","A4C"],["posterior","PLAX"],["inferior_lcx","PSAX"],
       ["old_inferior","PSAX"],["old_anterior","A2C"],["rv_infarct","A4C"]]) {

@@ -1,12 +1,18 @@
-# ECG Lab — v1.12.0
+# ECG Lab — v1.13.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Plano de corte móvil
+
+En **Explorar → Caso → Eco** el plano turquesa cruza el corazón del caso. Con **Plano** activo, arrastra sobre el corazón o el eco. También puedes usar el deslizador y las flechas del teclado. En PSAX, desplázate desde la base a la izquierda hacia el ápex a la derecha. Con **Girar** cambia el ángulo de observación del corazón. El botón de retorno junto al deslizador centra el corte.
+
+Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=PSAX`. Deja el cursor en sístole, barre el plano y vuelve al centro. Después reproduce el latido. La [guía del corte móvil](docs/corte-eco.md) explica la anatomía usada, las aproximaciones del registro con MQ1995 y los límites del barrido.
 
 ## Ecocardiografía sincronizada
 
 En un infarto focal abre **Explorar → Caso → Eco** y pulsa **Ver sístole**. Elige A4C, A2C, PLAX o PSAX para ver cómo cambia la pared visible con el plano. El ECG y el corazón 3D mantienen el mismo instante. Con **Guías**, la línea ámbar sigue el borde endocárdico de la región de interés y la discontinua muestra su posición normal simulada. Si la región queda fuera del corte, pulsa el plano sugerido.
 
-Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=A2C` o `?caso=rv_infarct&explorar=V1&movimiento=acinesia&eco=A4C`. La [guía de eco](docs/eco-sincronizada.md) describe el modelo cualitativo y sus límites. Consulta también la [correspondencia de planos y segmentos](docs/eco-planos.md).
+Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=A2C` o `?caso=rv_infarct&explorar=V1&movimiento=acinesia&eco=A4C`. La [guía del esquema fijo](docs/eco-sincronizada.md) describe el modelo de respaldo. Consulta también la [correspondencia de planos y segmentos](docs/eco-planos.md).
 
 ## Movimiento regional
 

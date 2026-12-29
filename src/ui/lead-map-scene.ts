@@ -1,3 +1,4 @@
+import type { EchoSlice } from "./echo-space";
 import type { Lead } from "../engine/types";
 import { webglAvailable } from "./lead-map-heart";
 import { icon } from "./helpers";
@@ -20,6 +21,7 @@ const credits = `<a href="./atlas/source.zip" download="MQ1995-visor-fuentes.zip
 export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<typeof phaseLink>> | { profile: Profile },
     changed: () => void, initial?:Perfusion) {
   let perfusion = initial;
+  let slice:EchoSlice|null=null;
   const dynamic = "profile" in link;
   const original = container.querySelector<HTMLElement>(".lm-native")!;
   const dialog = container.closest("dialog")!;
@@ -54,13 +56,13 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   function send() {
     if (!ready || mode === "native" || !iframe?.contentWindow || (dynamic && !state)) return;
     const t = dynamic ? state!.t : current ? link.time(current.index) : 0;
-    const key = [t,mode,lead,perfusion?.artery,perfusion?.layer,perfusion?.motion,perfusion?.reset].join("/");
+    const key = [t,mode,lead,slice?.view,slice?.offset,perfusion?.artery,perfusion?.layer,perfusion?.motion,perfusion?.reset].join("/");
     if (key === last) return;
     last = key;
     if (dynamic && state) {
       const {a,v,atrial,ventricular,pathway,av,branch,squeeze,kick} = state;
       iframe.contentWindow.postMessage({type:"mq:rhythm", mode, lead:atlasLead(lead),
-        t,a,v,atrial,ventricular,pathway,av,branch,squeeze,kick,...(perfusion ? {perfusion} : {})}, "*");
+        t,a,v,atrial,ventricular,pathway,av,branch,squeeze,kick,...(slice ? {slice} : {}),...(perfusion ? {perfusion} : {})}, "*");
       return;
     }
     iframe.contentWindow.postMessage({type:"mq:scene", t, mode, lead:atlasLead(lead)}, "*");
@@ -135,6 +137,10 @@ export function mountScene(container: HTMLElement, link: NonNullable<ReturnType<
   updateLayer();
   return {
     get active() { return visible(); },
+    showSlice(next:EchoSlice|null) {
+      slice=next;
+      send();
+    },
     showPerfusion(next:Perfusion) {
       perfusion = next;
       send();

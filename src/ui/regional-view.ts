@@ -1,5 +1,6 @@
 import { mountEcho } from "./echo-view";
 import type { Perfusion } from "./coronary-case";
+import type { EchoSlice } from "./echo-space";
 import type { EchoView } from "./teaching-echo";
 import type { LeadMapStrip } from "./lead-map-data";
 import type { rhythmClock } from "./rhythm-clock";
@@ -20,8 +21,8 @@ export function regionalTrace(strip:LeadMapStrip,clock:Clock) {
 
 export function mountRegionalView(root:HTMLElement,strip:LeadMapStrip,clock:Clock,
     initial:RegionalMotion,choose:(mode:RegionalMotion)=>void,seek:Seek,
-    wall:Perfusion["wall"],plane?:EchoView) {
-  const echo=mountEcho(root,wall,plane);
+    wall:Perfusion["wall"],plane?:EchoView,onSlice?:(slice:EchoSlice|null)=>void) {
+  const echo=mountEcho(root,wall,plane,onSlice);
   const {samples,peak,rest}=regionalTrace(strip,clock);
   const controls=document.createElement("div");
   controls.className="wm-controls";

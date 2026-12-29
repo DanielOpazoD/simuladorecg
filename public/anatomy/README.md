@@ -1,4 +1,12 @@
-# Superficie anatómica de ECG Lab
+# Superficie y volumen anatómico de ECG Lab
+
+El paquete conserva sin cambios los archivos `rodero-mean.runs` y
+`rodero-mean.json` de EchoTwin citados abajo. ECG Lab usa las etiquetas de
+tejido y cavidades del volumen para reconstruir cortes paralelos. Añade
+desplazamientos regionales ilustrativos y dispersores sintéticos. El
+volumen estático y la malla de origen carecen de esa información.
+La escala del barrido corresponde al modelo medio. No es una medición
+clínica. El ángulo de la cámara es independiente del plano.
 
 `heart.bin` adapta la forma media de un corazón adulto sano en telediástole.
 Es una referencia anatómica para la enseñanza. La geometría permanece

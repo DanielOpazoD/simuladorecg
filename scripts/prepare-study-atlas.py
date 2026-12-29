@@ -47,6 +47,11 @@ didáctica de cuatro patrones de movimiento regional sobre la malla
 original. La deformación es ilustrativa e independiente de los voltajes.
 El atlas autónomo conserva su mecánica original.
 
+El 29 de diciembre de 2026 se incorporaron a la escena de ritmo una lámina
+ecocardiográfica móvil y el trazo de su intersección con la superficie
+deformada del corazón. La posición se basa en las referencias anatómicas
+de MQ1995 tras su ajuste al corazón medio de Rodero.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 
@@ -155,6 +160,24 @@ La región está expresada en el sistema cardíaco de `src/model.js`. El color
 arterial se aplica a componentes de la malla `arterie` de `src/forme.dati.js`
 en la revisión indicada. Una versión diferente exige volver a identificar
 los componentes y contrastarlos con `src/etichette.dati.js`.
+
+## Mostrar el plano de Eco
+
+Junto con `perfusion` se puede enviar el campo opcional `slice` en cada
+mensaje `mq:rhythm`. Este ejemplo sitúa un corte apical de cuatro cámaras
+en su posición de referencia.
+
+```js
+slice: {{view:"A4C", offset:0}}
+```
+
+Se admiten `A4C`, `A2C`, `PLAX` y `PSAX`. El valor de `offset` va de −1 a 1.
+El desplazamiento perpendicular es de hasta 1,2 cm en los cortes longitudinales
+y 2,2 cm en el eje corto, positivo hacia el ápex en este último. Se puede
+variar el corte manteniendo la misma muestra del caso. Al omitir `slice` en
+el siguiente mensaje se retiran la lámina y su trazo. El barrido es didáctico.
+La intersección sigue la superficie ajustada y deformada del visor. Esta
+superficie puede diferir de la anatomía de la imagen 2D de referencia.
 
 Para actualizar la interfaz modifica `visor.js` o `visor.css` y ejecuta de
 nuevo ambos comandos. Para recompilar el motor de origen desde sus módulos,

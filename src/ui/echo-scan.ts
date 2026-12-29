@@ -1,7 +1,7 @@
 import type { EchoSection, Ribbon } from "./echo-geometry";
 
-/** Qualitative sector display. Signed scatterers are attached to ribbon
- * coordinates. No patient textures, autonomous clock or random frame noise. */
+/** Qualitative sector display. Scatterers follow the anatomical volume
+ * or, in the fallback, the fixed schematic ribbons. No patient textures, autonomous clock or random frame noise. */
 const scale=1.5, W=360*scale, H=300*scale, N=W*H;
 
 function seedStream(seed:number) {
@@ -12,7 +12,7 @@ function seedStream(seed:number) {
 }
 
 // Spread a point between neighbouring pixels before applying the footprint.
-function deposit(field:Float32Array,x:number,y:number,amp:number) {
+export function deposit(field:Float32Array,x:number,y:number,amp:number) {
   if(x<0 || y<0 || x>=W-1 || y>=H-1) return;
   const i=Math.floor(x),j=Math.floor(y),p=i+j*W;
   const u=x-i,v=y-j;
@@ -90,9 +90,11 @@ export function echoDisplay(canvas:HTMLCanvasElement) {
     }
     pixels.data[4*i+3]=255;
   }
-  return (section:EchoSection, guides:boolean, reference?:EchoSection)=>{
+  return (section:EchoSection, guides:boolean, reference?:EchoSection, volume?:Float32Array)=>{
     field.set(base);
-    section.bands.forEach((band,i)=>scatter(field,band,i));
+    if(volume) {
+      for(let i=0;i<N;i++) field[i]+=volume[i];
+    } else section.bands.forEach((band,i)=>scatter(field,band,i));
     envelope(field,temp);
     for(let i=0,j=0;i<N;i++,j+=4) {
       const signal=sector[i]?lookup[Math.min(2047,Math.floor(field[i]*sector[i]*1850))]:0;
