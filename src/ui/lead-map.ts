@@ -8,6 +8,9 @@ import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-
 import { thoraxSvg } from "./lead-map-thorax";
 
 import { phaseLink } from "./lead-map-sync";
+import { rhythmClock, type RhythmState } from "./rhythm-clock";
+import { rhythmCase } from "./rhythm-reading";
+import { mountRhythm } from "./rhythm-strip";
 import { mountScene } from "./lead-map-scene";
 import { pairLesson, suggestedPeer } from "./lead-map-pair";
 import { mountPlayer } from "./lead-map-player";
@@ -39,6 +42,8 @@ function challengeHtml(card: Challenge, answer?: number) {
 export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string,
     entry: { lead?: Lead; pair?: Lead; time?: number; focus?: "before"|"after"|"j" } = {}) {
   const data = leadMapData(c, signal, measurement, beat, entry.time);
+  const clock = rhythmCase(c) ? rhythmClock(c,signal) : null;
+  let sequence = !!clock && (!entry.focus || !data.strip);
   const motion = data.strip ? leadMotion(c,signal,data.strip) : null;
   let view: View = "heart";
   const selected: Record<View,Lead> = { heart:"II", axis:"II", triangle:"II", chest:"V1" };
@@ -50,7 +55,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const tabBar = ids.map(id => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
     aria-controls="lm-panel" tabindex="${id === view ? 0 : -1}" aria-selected="${id === view}">
     ${icon(views[id].symbol)}${views[id].label}</button>`).join("");
-  openDialog(`${icon("compass")}Explorar el latido`,
+  openDialog(`${icon("compass")}${clock ? "Explorar el ritmo" : "Explorar el latido"}`,
     `<section id="lead-map"><div class="lm-tabs" role="tablist" aria-label="Vistas del latido">${tabBar}</div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
       <figure class="lm-diagram">
@@ -60,10 +65,10 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
         <div class="lm-geometry"></div>
         <figcaption class="lm-legend"></figcaption>
       </figure>
-      <div class="lm-reading"><div class="lm-selection"></div><div class="lm-strip"></div>
+      <div class="lm-reading"><div class="lm-selection"></div><div class="rh-reading" hidden></div><div class="lm-strip"></div>
         <div class="lm-player"></div><div class="lm-note"></div></div>
     </div>
-    ${data.strip ? '<div class="lm-reel" role="group" aria-label="Doce derivaciones simultáneas a escala común"></div>' : ""}
+    ${data.strip || clock ? '<div class="lm-reel" role="group" aria-label="Doce derivaciones simultáneas a escala común"></div>' : ""}
     <span class="sr-only" aria-live="polite" id="lm-live"></span></section>`,
     `<span class="lm-case" title="${esc(title)}">${esc(title)}</span>${sourceToggle}`);
 
@@ -74,8 +79,11 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const note = get(".lm-note"), strip = get(".lm-strip"), selection = get(".lm-selection");
   const heart = mountHeart(anatomy, !!motion?.mechanical);
   const player = motion?.frames.length ? mountPlayer(get(".lm-player"), motion, paint) : null;
-  const reel = data.strip ? mountReel(get(".lm-reel"),data.strip) : null;
-  const link = data.strip && player ? phaseLink(c,signal,data.strip) : null;
+  const reelHost = get(".lm-reel");
+  let reel: ReturnType<typeof mountReel> | null = null;
+  const rhythm = clock && mountRhythm(get(".rh-reading"),reelHost,c,signal,clock,entry.time,paintRhythm);
+  const inRhythm = () => view === "heart" && sequence && !!rhythm;
+  const link = clock ?? (data.strip && player ? phaseLink(c,signal,data.strip) : null);
   const scene = link && mountScene(anatomy,link,() => {
     if (view !== "heart") return;
     heartCaption();
@@ -84,6 +92,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   });
   const disposeAtlas = mountStudyAtlas(map, c, () => {
     player?.pause();
+    rhythm?.pause();
     scene?.suspend();
     return { lead: selected[view], view };
   },() => {
@@ -116,7 +125,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       }
       else guide = frame.message;
     }
-    if (view === "heart" && frame && scene?.active) {
+    if (view === "heart" && frame && scene?.active && !clock) {
       if (scene.valves) {
         heading = "Actividad eléctrica y mecánica";
         guide = "La contracción sigue a la activación eléctrica. La apertura y el cierre valvular ilustran el ciclo de referencia.";
@@ -142,7 +151,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       ({heading,guide,challenge} = pair);
       // Avoid replacing a focused test button or announcing every sample.
       if (note.hasAttribute("data-pair") && !asking) {
-        const title = get(".lm-note h3"), text = get(".lm-note p");
+        const title = note.querySelector("h3")!, text = note.querySelector("p")!;
         if (title.textContent !== heading) title.textContent = heading;
         if (text.textContent !== guide) text.textContent = guide;
         return;
@@ -154,14 +163,20 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     get("#lm-live").textContent = `Derivación ${lead}. ${peer && pair ? "Comparada con "+peer : heading}. ${warning}`;
   }
 
+  function paintRhythm(state:RhythmState) {
+    scene?.update(null,selected.heart,state);
+    if (!scene?.active) heart.updateRhythm(state);
+  }
+
   function heartCaption() {
-    caption.innerHTML = scene?.caption || `<span>${motion?.mechanical ? "Activación y contracción ilustrativas" : motion ? "Solo activación ilustrativa" : "Anatomía de referencia"}</span>
+    caption.innerHTML = scene?.caption || `<span>${clock || motion?.mechanical ? "Activación y contracción ilustrativas" : motion ? "Solo activación ilustrativa" : "Anatomía de referencia"}</span>
         <a href="./anatomy/README.md" download aria-label="Descargar la fuente y los límites del esquema anatómico" title="Rodero y cols. · CC BY 4.0">${icon("info")}</a>`;
   }
 
   // The clock is shared by all projections. Preserve the original trace path,
   // focusable poles and the 3D scene while moving the sample cursor.
   function paint(frame: MotionFrame | null) {
+    if (rhythm && inRhythm()) return paintRhythm(rhythm.current);
     const lead = selected[view];
     const wave = strip.querySelector<SVGSVGElement>(".lm-wave");
     const other = view === "heart" ? peer : undefined;
@@ -173,7 +188,14 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       explain(frame);
     }
     if (view === "heart") {
+      if (clock && frame) {
+        const wasActive = scene?.active;
+        paintRhythm(clock.at(Math.round(frame.time*signal.fs)));
+        if (!wasActive && scene?.active) heartCaption();
+        return;
+      }
       scene?.update(frame,lead);
+      if (clock) heartCaption();
       if (!scene?.active) heart.update(frame);
       return;
     }
@@ -201,11 +223,27 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   function setStrip() {
     const lead = selected[view];
     const other = view === "heart" ? peer : undefined;
-    reel?.select(lead,other);
     asking = false;
     note.removeAttribute("data-pair");
     warning = [data.caution, c.view.cabrera && (lead === "aVR" || other === "aVR")
       ? "Aquí se muestra aVR convencional. En el papel de Cabrera aparece invertida (−aVR)." : null].filter(Boolean).join(" ");
+    const active = inRhythm();
+    get(".rh-reading").hidden = !active;
+    get(".lm-player").hidden = strip.hidden = note.hidden = active;
+    if (rhythm && active) {
+      player?.pause();
+      reel = null;
+      const alert = [data.reversed && "Electrodos de los brazos invertidos.",
+        c.view.cabrera && (lead === "aVR" || other === "aVR") && "aVR convencional. En Cabrera se muestra −aVR."].filter(Boolean).join(" ");
+      rhythm.select(lead,other,alert);
+      heartCaption();
+      get("#lm-live").textContent = "Ritmo en "+lead+(other?" y "+other:"")+". "+alert;
+      return;
+    }
+    rhythm?.invalidate();
+    if (data.strip && !reel) reel = mountReel(reelHost,data.strip);
+    else if (!data.strip && reelHost) reelHost.replaceChildren();
+    reel?.select(lead,other);
     strip.innerHTML = data.strip ? stripHtml(data.strip,lead,other) : "";
     lastPhase = "";
     paint(player?.current ?? null);
@@ -218,10 +256,14 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     if (view === "heart") {
       geometry.replaceChildren();
       heartCaption();
-      const compare = data.strip ? `<button type="button" data-lm-compare aria-pressed="${!!peer}">
+      const compare = data.strip || inRhythm() ? `<button type="button" data-lm-compare aria-label="Comparar derivaciones" title="Comparar derivaciones" aria-pressed="${!!peer}">
         ${icon("compareLeads")}Comparar</button>` : "";
-      selection.innerHTML = `<div class="lm-select-row">
-        ${!peer ? '<label for="lm-heart-lead">Derivación</label>' : ""}
+      const scale = clock && player ? `<div class="rh-toggle" role="group" aria-label="Extensión de la tira">
+        <button type="button" data-rh-view="sequence" aria-pressed="${sequence}">Ritmo</button>
+        <button type="button" data-rh-view="beat" aria-pressed="${!sequence}" title="Latido representativo del caso">Latido</button>
+      </div>` : "";
+      selection.innerHTML = `${scale}<div class="lm-select-row">
+        ${!peer && !scale ? '<label for="lm-heart-lead">Derivación</label>' : ""}
         <select aria-label="Derivación del latido" id="lm-heart-lead">${options([...LEADS],lead)}</select>
         ${peer ? `<span>y</span><select id="lm-peer" aria-label="Segunda derivación">${options(LEADS.filter(key=>key!==lead),peer)}</select>` : ""}
         </div>${compare}`;
@@ -289,7 +331,15 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   });
   map.addEventListener("click", e => {
     const target = e.target as Element;
-    if (target.closest("[data-lm-compare]") && data.strip) {
+    const toggle = target.closest<HTMLButtonElement>("[data-rh-view]");
+    if (toggle) {
+      const choice = toggle.dataset.rhView;
+      sequence = choice === "sequence";
+      render();
+      get('[data-rh-view="'+choice+'"]').focus({preventScroll:true});
+      return;
+    }
+    if (target.closest("[data-lm-compare]") && (data.strip || inRhythm())) {
       peer = peer ? undefined : suggestedPeer(selected.heart);
       render();
       get("[data-lm-compare]").focus({preventScroll:true});
@@ -301,11 +351,12 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       syncLead(lead);
       if (views[view].leads.includes(lead)) render();
       else get("#lm-tab-heart").click();
-      if (matchMedia("(max-width:47rem)").matches) strip.scrollIntoView({block:"nearest"});
+      if (matchMedia("(max-width:47rem)").matches) (inRhythm() ? get(".rh-reading") : strip).scrollIntoView({block:"nearest"});
       return;
     }
     const tab = target.closest<HTMLButtonElement>("[data-lm-view]");
     if (tab) {
+      player?.pause();
       view = tab.dataset.lmView as View;
       for (const button of map.querySelectorAll<HTMLButtonElement>("[data-lm-view]")) {
         button.setAttribute("aria-selected", String(button === tab));
@@ -340,5 +391,5 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   }
   dialog.scrollTop = 0;
   // Drop both hidden answers and the captured signal on dismissal.
-  dialog.addEventListener("close", () => { disposeAtlas(); scene?.dispose(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
+  dialog.addEventListener("close", () => { disposeAtlas(); scene?.dispose(); rhythm?.dispose(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
 }

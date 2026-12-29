@@ -1,4 +1,12 @@
 import type { MotionFrame } from "./lead-map-motion";
+import type { RhythmState } from "./rhythm-clock";
+
+type HeartFrame = MotionFrame | RhythmState | null;
+
+// Shader modes: 0 silent, 1 timing only, 2 ordered, 3 fibrillation, 4 flutter.
+const atrialMode: Record<RhythmState["atrial"], number> = {
+  none: 0, ectopic: 1, retrograde: 1, stimulated: 1, sinus: 2, af: 3, flutter: 4,
+};
 
 // Mean adult anatomy in LPS millimetres. See public/anatomy/README.md.
 // This is a teaching illustration. Neither activation nor mechanical
@@ -12,6 +20,9 @@ in float shade;
 uniform vec2 rotation;
 uniform vec2 scale;
 uniform vec4 cycle;
+// Case time in seconds (-1 for the single-beat view), atrial and ventricular
+// display modes, and the mesh label of the ventricle activated later.
+uniform vec4 rhythm;
 uniform bool spatial;
 out vec3 n;
 out vec3 base;
@@ -26,6 +37,49 @@ vec3 orient(vec3 p) {
   v.yz = turn(rotation.y) * v.yz;
   return v;
 }
+// Local shortening towards the two mean atrial vertex positions, with a
+// continuous falloff near the vessels and AV plane on this single surface.
+vec3 shorten(vec3 center) {
+  vec3 offset = center-point;
+  return offset*(1.-smoothstep(24.,45.,length(offset)));
+}
+void activity(int id, float progress, float delay) {
+  front = excitation = 0.;
+  if (id>4) return;
+  float mode = id<=2 ? rhythm.z : rhythm.y;
+  if (mode==0.) return;
+  if (mode==3.) {
+    // Fragmented light in the affected chambers, without a directed front.
+    // Case time alone drives the pattern, including on pause and rewind.
+    float t = rhythm.x;
+    float patches = sin(.19*point.x+.11*point.y+19.*t)
+                  + sin(.21*point.y-.16*point.z-27.*t)
+                  + sin(.24*point.z-.17*point.x+35.*t);
+    excitation = .14+.86*smoothstep(-1.4,1.4,patches);
+    front = .7*smoothstep(1.2,2.6,patches);
+    return;
+  }
+  if (progress<0.) return;
+  if (mode==4.) {
+    // One turn per F cycle, with no assertion about the circuit's location.
+    float angle = atan(point.z-27.,point.x+30.) - 6.2831853*progress;
+    excitation = .18+.82*smoothstep(-.8,.8,cos(angle+.8));
+    front = .8*smoothstep(.72,1.,cos(angle));
+    return;
+  }
+  float remaining = 1.-smoothstep(1.,2.,progress);
+  if (mode==1.) {
+    // Without a supported route, indicate timing only.
+    excitation = smoothstep(0.,.8,progress)*remaining;
+    return;
+  }
+  // Offset the order within this QRS only. The overlapping portions are
+  // illustrative, not estimates of local conduction times or velocities.
+  if (id<=2 && rhythm.w>0.) delay = .62*delay + (float(id)==rhythm.w ? .38 : 0.);
+  float time = progress*1.36-.18-delay;
+  front = 1.-smoothstep(.025,.16,abs(time));
+  excitation = smoothstep(-.1,.06,time)*remaining;
+}
 void main() {
   vec3 p = point;
   float contraction = cycle.w;
@@ -38,6 +92,10 @@ void main() {
   float weight = contraction*(1.-smoothstep(65.,124.,height));
   float twist = .14*weight*(1.-2.*smoothstep(8.,92.,height));
   p += weight*(axis*(7.-.11*height) - .135*radial) + twist*cross(axis,radial);
+  if (rhythm.x>=0. && cycle.z>0.) {
+    vec3 atria = shorten(vec3(-48.,1.,14.)) + shorten(vec3(-13.,33.,39.));
+    p += .10*cycle.z*smoothstep(85.,105.,height)*atria;
+  }
   vec3 v = orient(p - vec3(-4.,0.,7.));
   gl_Position = vec4(v.xy*scale, -v.z/170.,1.);
   n = normalize(orient(normal + twist*cross(axis,normal)));
@@ -52,6 +110,10 @@ void main() {
   float progress = id<=2 ? cycle.y : cycle.x;
   float delay = id<=2 ? clamp((height+point.y*.25)/94.,0.,1.)
                      : clamp(distance(point,vec3(-46.,10.,43.))/100.,0.,1.);
+  if (rhythm.x>=0.) {
+    activity(id,progress,delay);
+    return;
+  }
   // Outside the simple sinus scenario, colour the chamber as a whole.
   // Avoid suggesting a normal wavefront for an abnormal conduction pattern.
   if (!spatial) delay = .5;
@@ -161,11 +223,11 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
   }
   buffer(gl.ELEMENT_ARRAY_BUFFER,indices);
   const uniform = (key:string) => gl.getUniformLocation(program,key);
-  const rotation=uniform("rotation"), scale=uniform("scale"), cycle=uniform("cycle");
+  const rotation=uniform("rotation"), scale=uniform("scale"), cycle=uniform("cycle"), rhythm=uniform("rhythm");
   gl.uniform1i(uniform("spatial"), Number(spatial));
   gl.enable(gl.DEPTH_TEST);
   return {
-    draw(yaw:number, pitch:number, frame:MotionFrame|null) {
+    draw(yaw:number, pitch:number, frame:HeartFrame) {
       const ratio = Math.min(devicePixelRatio,2);
       const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
       if (!w || !h) return;
@@ -173,7 +235,16 @@ function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolea
       const dim=Math.min(w,h)/81;
       gl.viewport(0,0,w,h);
       gl.uniform2f(rotation,yaw,pitch); gl.uniform2f(scale,dim/w,dim/h);
-      gl.uniform4f(cycle,frame?.atrial??0,frame?.ventricular??0,frame?.repolarization??0,frame?.contraction??0);
+      if (frame && "squeeze" in frame) {
+        const ventricles = frame.ventricular==="none" ? 0 : frame.ventricular==="vf" ? 3 :
+          frame.ventricular==="normal" && frame.branch!=="none" ? 2 : 1;
+        const delayed = frame.branch==="lbbb" ? 1 : frame.branch==="rbbb" ? 2 : 0;
+        gl.uniform4f(rhythm,frame.t/1000,atrialMode[frame.atrial],ventricles,delayed);
+        gl.uniform4f(cycle,frame.a??-1,frame.v??-1,frame.kick,frame.squeeze);
+      } else {
+        gl.uniform4f(rhythm,-1,0,0,0);
+        gl.uniform4f(cycle,frame?.atrial??0,frame?.ventricular??0,frame?.repolarization??0,frame?.contraction??0);
+      }
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.drawElements(gl.TRIANGLES,elements,gl.UNSIGNED_INT,0);
     },
@@ -186,7 +257,7 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
   const hint=container.querySelector<HTMLElement>(".lm-heart-hint")!;
   const reset=container.querySelector<HTMLButtonElement>("[data-heart-center]")!;
   const start = { yaw: .14, pitch: .17 };
-  let yaw=start.yaw, pitch=start.pitch, last:MotionFrame|null=null, disposed=false;
+  let yaw=start.yaw, pitch=start.pitch, last:HeartFrame=null, disposed=false;
   let gpu: ReturnType<typeof renderer> | undefined;
   const draw=()=>gpu?.draw(yaw,pitch,last);
   const observer=new ResizeObserver(draw);
@@ -222,5 +293,6 @@ export function mountHeart(container:HTMLElement, spatial:boolean) {
   });
   reset.onclick=()=>{yaw=start.yaw; pitch=start.pitch;draw();};
   return { update(frame:MotionFrame|null) { last=frame;draw(); },
+    updateRhythm(frame:RhythmState) { last=frame;draw(); },
     dispose(){ disposed=true;observer.disconnect();gpu?.dispose(); } };
 }

@@ -107,7 +107,8 @@ export function triangleSvg(axis: number | null, selected: Bipolar) {
 
 const decimal = (n: number) => String(n).replace(".",",");
 
-function tracePath(strip: LeadMapStrip, lead: Lead, width: number, zero: number, gain: number) {
+type Traces = { maxMv: number; leads: Record<Lead, {samples: Float64Array; baseline: number}> };
+export function tracePath(strip: Traces, lead: Lead, width: number, zero: number, gain: number) {
   const { samples, baseline } = strip.leads[lead];
   return Array.from(samples, (mv,i) => {
     const x = i * width / (samples.length-1);
@@ -117,7 +118,7 @@ function tracePath(strip: LeadMapStrip, lead: Lead, width: number, zero: number,
 
 /** One gain across the row. The twelve small charts retain every sample
  * even when the viewport is too narrow to distinguish each point. */
-export function mountReel(container: HTMLElement, strip: LeadMapStrip) {
+export function mountReel(container: HTMLElement, strip: Traces) {
   const gain = 23 / strip.maxMv, end = strip.leads.I.samples.length-1;
   container.innerHTML = LEADS.map(lead => `<button type="button" data-reel="${lead}" aria-label="Explorar ${lead}">
     <span>${lead}</span><svg viewBox="0 0 84 54" preserveAspectRatio="none" aria-hidden="true">
@@ -134,7 +135,7 @@ export function mountReel(container: HTMLElement, strip: LeadMapStrip) {
         b.classList.toggle("is-peer", LEADS[i]===peer);
       });
     },
-    move(frame:MotionFrame|null) {
+    move(frame:Pick<MotionFrame,"index">|null) {
       container.classList.toggle("tracked", !!frame);
       if (!frame) return;
       const x = String(84 * frame.index / end);

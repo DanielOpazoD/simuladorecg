@@ -1,13 +1,13 @@
 /* Adaptación del visor de MQ1995 para ECG Lab, 2026-12-29.
  * SPDX-License-Identifier: GPL-3.0-or-later
- * The atlas keeps MQ1995's controls and clock. The embedded case scene
- * selects individual frames of the original normal animation. */
+ * The atlas keeps MQ1995's controls and clock. Embedded scenes select
+ * sinus frames or drive the original maps from separate chamber events. */
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
   const send = state => {
     // No case or personal data in either direction. This sandbox emits
-    // only three fixed status messages to the window that embeds it.
+    // only fixed status messages to the window that embeds it.
     if (parent !== window) parent.postMessage('mq:' + state, '*');
   };
   function failed() {
@@ -15,8 +15,10 @@
     if (parent === window) document.body.textContent = 'Para ver el atlas se necesita WebGL 2.';
   }
   const settings = new URLSearchParams(location.hash.slice(1));
-  const caseScene = settings.get('escena') === 'caso';
+  const rhythmScene = settings.get('escena') === 'ritmo';
+  const caseScene = rhythmScene || settings.get('escena') === 'caso';
   if (caseScene) document.documentElement.dataset.scene = 'case';
+  if (rhythmScene) document.documentElement.style.opacity = '0';
   const themes = ['chiaro', 'scuro'];
   const theme = themes.includes(settings.get('tema')) ? settings.get('tema') : 'chiaro';
   const views = [
@@ -74,9 +76,126 @@
     return () => show(engine.etiOn.size > 0);
   }
 
+  const profiles = {
+    normal:null, rbbb:'bbd', lbbb:'bbs', pvc:'bev', vt:'tv',
+    af:'fa', flutter:'fl2', vf:'fv', asystole:null, retrograde:'tpsv',
+  };
+  const inRange = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
+  function validRhythm(m) {
+    return m.type === 'mq:rhythm' && m.mode !== 'valvole' && inRange(m.t, 10000) &&
+      (m.a === null || inRange(m.a, m.atrial === 'flutter' ? 1 : 2)) &&
+      (m.v === null || inRange(m.v, 2)) && (m.av === null || inRange(m.av, 1)) &&
+      inRange(m.kick, 1) && inRange(m.squeeze, 1) &&
+      ['sinus','ectopic','stimulated','retrograde','flutter','af','none'].includes(m.atrial) &&
+      ['normal','pvc','ventricular','paced','vf','none'].includes(m.ventricular) &&
+      ['normal','rbbb','lbbb','none'].includes(m.branch) &&
+      ['conducted','blocked','independent','none'].includes(m.pathway) &&
+      (m.ventricular !== 'vf' || m.atrial === 'none');
+  }
+
+  // Valve motion is outside this model. Identify the leaflets and chords
+  // by the geometry updated by MQ's valve setters, independent of mesh order.
+  function hideValves({ heart, valves }) {
+    const versions = new Map();
+    heart.traverse(node => {
+      const position = node.geometry?.attributes.position;
+      if (position) versions.set(node, position.version);
+    });
+    for (const valve of valves) valve.set(valve.last > .5 ? 0 : 1, 0);
+    for (const [node, before] of versions) {
+      if (node.geometry.attributes.position.version !== before) node.layers.disableAll();
+    }
+  }
+
+  function rhythmDriver(engine, profile) {
+    const { H, VO, NORM, cond, setScenario } = engine;
+    const examples = new Map(), maps = new Map();
+    function example(id) {
+      if (!examples.has(id)) examples.set(id, VO.find(entry => entry.id === id).crea());
+      return examples.get(id);
+    }
+    // Only prepare maps used by this case. The original event list is
+    // never played: a PVC example contains sinus beats as well as ectopy.
+    if (profiles[profile]) example(profiles[profile]);
+    function mapFor(id, k) {
+      const key = id + k;
+      if (maps.has(key)) return maps.get(key);
+      const { m, d } = id ? example(id).evs.find(e => e.k === k && (id !== 'bev' || e.bad)) : { m:H, d:0 };
+      const min = id ? m.min : H[k + 'min'], max = id ? m.max : H[k + 'max'];
+      // End the recovery after the latest native action potential, allowing
+      // one decay constant for the tissue shader (ui.js, state/stA/stV).
+      const type = k === 'a' ? 1 : 2;
+      let end = max;
+      for (const i of H.cells) {
+        if (H.typ[i] === type && m.at[i] < 1e8) end = Math.max(end, m.at[i] + m.apd[i] + d);
+      }
+      end += k === 'a' ? 30 : cond.PAR.tau;
+      const map = { m, d, time: phase => m.ciclo ? phase * m.ciclo
+        : phase <= 1 ? min + phase * (max - min) : max + (phase - 1) * (end - max) };
+      maps.set(key, map);
+      return map;
+    }
+
+    hideValves(engine);
+    // MQ takes t modulo the scenario length. Include both endpoints of the
+    // 10 s strip. Its unused strip and vector receive no sinus samples.
+    const silence = Object.fromEntries(Object.keys(NORM.S).map(key => [key, [0, 0]]));
+    const emptyPhase = ['', '', ''];
+    const off = -999; // MQ's inactive clock
+    let events = { a:[], v:[] }, paths = Array(5).fill(off), mechanical = { v:1, c:0, a:0, m:0, p:0 };
+    const scene = {
+      id:'ritmo', L:10001, single:false, S:silence, PROJ:silence, marks:[], evs:[],
+      ev:() => events, cond:() => paths, mech:() => mechanical, phase:() => emptyPhase,
+    };
+    setScenario(scene);
+    return msg => {
+      const { t, a, v, av, atrial, ventricular, branch, pathway } = msg;
+      const chaos = atrial === 'af' ? example('fa') : ventricular === 'vf' ? example('fv') : null;
+      scene.dynA = chaos?.dynA;
+      scene.dynV = chaos?.dynV;
+      scene.state = chaos && ((time, cell) => chaos.state(time % chaos.L, cell));
+      events = { a:[], v:[] };
+      function activate(k, id, phase) {
+        const map = mapFor(id, k), age = map.time(phase);
+        events[k].push({ k, m:map.m, d:map.d, o:t - age });
+        return age;
+      }
+      let ta = off, tv = off;
+      if (a !== null && atrial !== 'none' && atrial !== 'af') {
+        ta = activate('a', atrial === 'flutter' ? 'fl2' : atrial === 'retrograde' ? 'tpsv' : null, a);
+      }
+      if (v !== null && ventricular !== 'none' && ventricular !== 'vf') {
+        // Branch lighting stops at J. Keep the same tissue map through T.
+        const bundle = branch === 'none' ? profile : branch;
+        const id = ventricular === 'pvc' || ventricular === 'paced' ? 'bev'
+          : ventricular === 'ventricular' ? 'tv'
+          : bundle === 'rbbb' || bundle === 'lbbb' ? profiles[bundle] : null;
+        tv = activate('v', id, v);
+      }
+
+      // Group order and timings in MQ ui.js and ritmi.js: atria, AV/His,
+      // left and right branches, unused. A blocked P has no AV output.
+      paths = [atrial === 'sinus' ? ta : off, off, off, off, off];
+      if (av !== null && pathway === 'conducted') paths[1] = 40 + av * (220 - 40);
+      const his = ventricular === 'normal' && branch !== 'none' && v !== null && v <= 1 ? tv : off;
+      if (his !== off) {
+        if (branch !== 'lbbb') paths[2] = his;
+        if (branch !== 'rbbb') paths[3] = his;
+      }
+      cond.g.userData.sa.material.opacity = paths[0] >= 40 && paths[0] < 80 ? 1 : .26;
+      cond.g.userData.av.material.opacity = paths[1] >= 112 && paths[1] < 186 ? 1 : .26;
+      // Native relative mesh deformation limits from MQ ui.js (VK).
+      // This represents shortening, never measured volume or pressure.
+      mechanical = {
+        v: 1 - .6 * (ventricular === 'vf' || ventricular === 'none' ? 0 : msg.squeeze),
+        c: atrial === 'af' || atrial === 'flutter' || atrial === 'none' ? 0 : msg.kick,
+        m:0, a:0, p:0,
+      };
+    };
+  }
+
   // No waveform, measurements or case identifiers cross the frame boundary.
-  // The time belongs to the MQ model. External controls always select a
-  // paused frame and the renderer paints the latest request on its next tick.
+  // The renderer paints the latest requested paused frame on its next tick.
   function presentScene(engine) {
     const { st, SC, NORM, heart, cond, setView, setMode, setLead, redraw } = engine;
     if (SC !== NORM || SC.L !== 860 || settings.get('ritmo') !== 'normale') return failed();
@@ -84,12 +203,17 @@
     const validTime = t => Number.isFinite(t) && t >= 0 && t < SC.L;
     const stage = byId('stage');
     byId('app').dataset.map = 'cuore';
-    stage.setAttribute('aria-label', 'Corazón sinusal de referencia. Arrastra para girar o usa las teclas Q y E.');
+    const name = rhythmScene ? 'Corazón del caso. Activación ilustrativa.' : 'Corazón sinusal de referencia.';
+    stage.setAttribute('aria-label', name + ' Arrastra para girar o usa las teclas Q y E.');
     stage.tabIndex = 0;
     mountOrbit();
     stage.addEventListener('webglcontextlost', failed);
     engine.play(false);
     engine.usaTema(theme);
+    const profile = settings.get('perfil');
+    if (rhythmScene && !Object.hasOwn(profiles, profile)) return failed();
+    const drive = rhythmScene ? rhythmDriver(engine, profile) : null;
+    let first = true;
     // The synthetic vector, its projection and electrodes describe the
     // atlas ECG, not the case. Leave only anatomy, conduction and lighting.
     for (const layer of heart.parent.children) {
@@ -108,13 +232,25 @@
     window.addEventListener('message', event => {
       if (parent === window || event.source !== parent || event.origin !== location.origin) return;
       const msg = event.data;
-      if (msg?.type !== 'mq:scene' || !validTime(msg.t) || !leads.has(msg.lead) ||
-          !modes.some(([name]) => name === msg.mode)) return;
+      if (!leads.has(msg?.lead) || !modes.some(([name]) => name === msg.mode)) return;
+      if (drive ? !validRhythm(msg) : msg.type !== 'mq:scene' || !validTime(msg.t)) return;
+      if (drive) {
+        try { drive(msg); }
+        catch (error) { console.error(error); return failed(); }
+        stage.dataset.timeMs = String(msg.t);
+      }
       if (st.mode !== msg.mode) perspective(msg.mode);
       if (st.lead !== msg.lead) setLead(msg.lead);
-      if (st.t !== msg.t) {
+      if (drive || st.t !== msg.t) {
         st.t = msg.t;
         redraw();
+      }
+      if (drive && first) {
+        first = false;
+        requestAnimationFrame(() => {
+          document.documentElement.style.opacity = '';
+          send('painted');
+        });
       }
     });
     redraw();

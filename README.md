@@ -1,6 +1,12 @@
-# ECG Lab — v1.8.0
+# ECG Lab — v1.9.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Explorar el ritmo
+
+En las arritmias y bloqueos, **Explorar → Caso → Ritmo** abre el corazón 3D y cuatro segundos de las doce señales. El control inferior recorre los primeros diez segundos. Las filas A y V vinculan solo los eventos conducidos del modelo. Las flechas saltan de un evento al siguiente e **Instante clave** vuelve al hallazgo. **Latido** conserva la lectura de un complejo representativo cuando está disponible.
+
+Para estudiar un bloqueo, añade `?caso=wenckebach&explorar=II` a la dirección de la aplicación. Prueba también `?caso=complete_v&explorar=II`, `?caso=af&explorar=V1` y `?caso=rbbb&explorar=V1&comparar=V6`. Consulta la [guía de sincronización](docs/sincronizacion-ritmo.md) sobre el reloj, los límites clínicos y las comprobaciones.
 
 ## Explorar el latido
 

@@ -30,9 +30,11 @@ El HTML de origen conserva su motor y sus datos. Solo se añaden referencias a
 `visor.css` y `visor.js` al final de la cabecera. El [código fuente del visor](source.zip)
 incluye el programa original, las adaptaciones y las instrucciones para reproducirlo.
 
-En el modo de escena del caso el visor muestra fotogramas del latido sinusal de
-referencia que elige la página contenedora. La escena oculta el ECG, el vector
-y los electrodos del ejemplo. Conserva el corazón y su mecánica ilustrativa.
+En la escena sinusal del caso el visor muestra fotogramas del latido de referencia
+que elige la página contenedora. En la escena de ritmo se adaptó el control de
+los mapas de activación, la conducción y el movimiento de la malla a los eventos
+auriculares y ventriculares del simulador. Esta segunda escena excluye la dinámica
+valvular. En ambas se ocultan el ECG, el vector y los electrodos del ejemplo.
 
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
@@ -79,6 +81,33 @@ Los modos son `spaccato`, `intero`, `trasparente` y `valvole`. Las
 derivaciones son D1, D2, D3, aVR, aVL, aVF y V1 a V6. La escena permanece
 en pausa y no recibe las muestras del ECG. El atlas completo conserva su
 reproductor independiente.
+
+## Mostrar la escena de ritmo
+
+En el mismo marco usa `&escena=ritmo&perfil=normal` en lugar de `&escena=caso`.
+Los perfiles admitidos son `normal`, `rbbb`, `lbbb`, `pvc`, `vt`, `af`, `flutter`,
+`vf`, `asystole` y `retrograde`. El perfil prepara los mapas de MQ1995.
+Tras recibir `mq:ready` envía un estado por fotograma. El visor confirma el
+primer dibujo con `mq:painted`. Un ejemplo de P bloqueada sería el siguiente.
+
+```js
+iframe.contentWindow.postMessage({{
+  type:"mq:rhythm", mode:"spaccato", lead:"D2", t:110,
+  a:0.5, v:null, atrial:"sinus", ventricular:"none", pathway:"blocked",
+  av:null, branch:"none", kick:0, squeeze:0
+}}, "*")
+```
+
+La página contenedora debe comprobar que el mensaje procede del marco y que
+su origen opaco es `"null"`. El visor comprueba la ventana emisora y su origen.
+Solo se admiten los modos de corte, exterior y transparencia. El tiempo `t`
+se expresa en ms de 0 a 10 000. Las fases `a` y `v` son independientes.
+`null` indica que no hay frente organizado. De 0 a 1 se recorre la activación
+y de 1 a 2 la recuperación. El flutter ocupa un ciclo de 0 a 1. `av` va de 0
+a 1 durante un PR vinculado y vale `null` en otro caso. El acortamiento
+auricular `kick` y ventricular `squeeze` va de 0 a 1, sin unidades clínicas.
+Los tipos de evento, vía y rama admitidos se enumeran en `validRhythm` en
+`public/atlas/visor.js`. Los focos y la deformación son ilustrativos.
 
 Para actualizar la interfaz modifica `visor.js` o `visor.css` y ejecuta de
 nuevo ambos comandos. Para recompilar el motor de origen desde sus módulos,

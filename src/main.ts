@@ -122,10 +122,15 @@ function clearAdjustmentContext() {
   adjustmentKeys.clear();
   adjustmentText = null;
 }
+const entryQuery = new URLSearchParams(location.search);
 let initialError = "";
 try {
   const decoded = decodeCase(location.hash);
   if (decoded) c = withInterfaceView(decoded);
+  else if (!location.hash && entryQuery.has("caso")) {
+    const preset = presetById(entryQuery.get("caso")!);
+    if (preset && preset.strategy !== "pending") c = withInterfaceView(fromPreset(preset));
+  }
 } catch (e) {
   initialError = (e as Error).message;
 }
@@ -453,7 +458,6 @@ function syncTraceTools() {
 /** Both normal generation and a validated alternative publish the same worker bytes. */
 // Direct teaching links choose a reading view once, without editing the
 // physiological case or the encoded case hash.
-const entryQuery = new URLSearchParams(location.search);
 let firstReading = !initialError && entryQuery.has("explorar");
 function publishSignal(next: Signal, measured: Measurement, requestId: number, candidate?: ECGCase) {
     if (!candidate && !session.isCurrentRequest(requestId)) return;

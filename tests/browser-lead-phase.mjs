@@ -110,13 +110,18 @@ async function fallback(){
       await chooseCatalogPreset(p,id);
       await waitForReply(p,count);
       await p.locator('[data-action="lead-map"]').click();
-      assert.equal(await p.locator("[data-layer],#lm-scene").count(),0);
+      assert.equal(await p.locator('#lm-scene[src*="escena=caso"],[data-layer=valvole]').count(),0);
+      assert.equal(await p.locator(".rh-wave").count(),1);
+      assert.equal(await p.locator(".rh-ladder [data-p]").count(),0);
       if(id==="af") {
         await p.click("[data-lm-compare]");
         assert.equal(await p.locator("[data-lm-test]").count(),0);
-      } else assert.equal(await p.locator(".lm-wave,.lm-reel,[data-lm-compare]").count(),0);
+      } else {
+        assert.equal(await p.locator(".lm-wave,.rh-ladder,[data-rh-view]").count(),0);
+        assert.match(await p.locator(".rh-lesson").innerText(),/sin|No hay complejos QRS/);
+      }
       await p.locator('[data-action="close-dialog"]').click();
-      events.push({unlinked:id});
+      events.push({rhythm:id});
     }
   }finally{await browser.close();}
 }
