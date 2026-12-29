@@ -7,6 +7,10 @@ export const esc = (s: unknown) =>
       ]!,
   );
 const paths: Record<string, string> = {
+  heart: "M12 21 4 13C-3 5 7-1 12 6c5-7 15-1 8 7z",
+  compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM17 7l-3 7-7 3 3-7zM10 10l4 4",
+  triangle: "M2 4h20L12 21z",
+  axis: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM1 12h22M12 1v22",
   pulse: "M2 12h4l3-8 5 16 3-8h5",
   grid: "M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18",
   monitor: "M3 4h18v13H3zM8 21h8M12 17v4",

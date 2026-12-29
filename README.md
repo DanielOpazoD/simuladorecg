@@ -1,6 +1,10 @@
-# ECG Lab — v1.5.0
+# ECG Lab — v1.6.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Explorar el latido
+
+Pulsa **Explorar** y arrastra sobre el trazado. Al cambiar entre corazón 3D, triángulo de Einthoven, eje QRS y precordiales se conserva el instante seleccionado. La [guía de uso](docs/explorar-latido.md) explica los controles, los límites de la animación y cómo adjuntar el atlas independiente de MQ1995.
 
 ## Ciclo actual: fidelidad de la señal
 

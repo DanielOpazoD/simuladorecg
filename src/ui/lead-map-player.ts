@@ -1,0 +1,112 @@
+import { esc, icon, options } from "./helpers";
+import type { LeadMotion, MotionFrame } from "./lead-map-motion";
+import "./lead-map-player.css";
+
+function elapsed(ms: number) {
+  const n = Math.round(ms);
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)} ms`;
+}
+
+/** The map owns the trace and the cursor. This control only selects samples. */
+export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (frame: MotionFrame | null) => void) {
+  const { frames, stops, fs } = motion, end = frames.length - 1;
+  if (end < 0) return { current: null, pause() {}, seek(_index: number) {}, dispose() {} };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const controller = new AbortController(), events = { signal: controller.signal };
+  const dialog = host.closest("dialog");
+  host.innerHTML = `<div class="lm-transport" role="group" aria-label="Recorrido del latido">
+    <button type="button" data-lm-play></button>
+    <input id="lm-time" type="range" min="0" max="${end}" step="1" value="0"
+      aria-label="Tiempo desde el inicio del QRS" aria-valuetext="Resumen del latido">
+    <output for="lm-time" aria-live="off">— ms</output>
+    <select data-lm-speed aria-label="Velocidad de reproducción" title="Velocidad de reproducción">
+      ${options([[.125, "⅛×"], [.25, "¼×"], [.5, "½×"], [1, "1×"]], motion.slowRate)}
+    </select>
+    <button type="button" data-lm-reset aria-label="Volver al resumen" title="Volver al resumen" disabled>${icon("reset")}</button>
+  </div>
+  <div class="lm-phases" role="group" aria-label="Ir a una fase del latido">
+    ${stops.map(stop => `<button type="button" data-lm-phase="${stop.index}" aria-pressed="false">${esc(stop.label)}</button>`).join("")}
+  </div>`;
+  const play = host.querySelector<HTMLButtonElement>("[data-lm-play]")!;
+  const reset = host.querySelector<HTMLButtonElement>("[data-lm-reset]")!;
+  const slider = host.querySelector<HTMLInputElement>("#lm-time")!;
+  const clock = host.querySelector<HTMLOutputElement>("output")!;
+  const speed = host.querySelector<HTMLSelectElement>("[data-lm-speed]")!;
+  const phases = host.querySelectorAll<HTMLButtonElement>("[data-lm-phase]");
+  let current: MotionFrame | null = null;
+  let raf: number | null = null, position = 0, last = 0;
+
+  function show(frame: MotionFrame | null) {
+    if (current === frame || controller.signal.aborted) return;
+    const previous = current;
+    current = frame;
+    slider.valueAsNumber = frame?.index ?? 0;
+    clock.value = frame ? elapsed(frame.ms) : "— ms";
+    slider.setAttribute("aria-valuetext", frame ? `${frame.phase}, ${clock.value}` : "Resumen del latido");
+    if (frame?.phase !== previous?.phase) {
+      phases.forEach((button, i) => button.setAttribute("aria-pressed", String(stops[i].label === frame?.phase)));
+      reset.disabled = !frame;
+    }
+    onChange(frame);
+  }
+
+  function updatePlay() {
+    const playing = raf !== null;
+    play.disabled = reduced.matches;
+    play.title = reduced.matches ? "Movimiento reducido. Usa el control de tiempo."
+      : playing ? "Pausar el latido" : "Reproducir el latido";
+    play.setAttribute("aria-label", play.title);
+    play.setAttribute("aria-pressed", String(playing));
+    play.innerHTML = icon(playing ? "pause" : "play");
+  }
+
+  function pause() {
+    if (raf === null) return;
+    cancelAnimationFrame(raf);
+    raf = null;
+    updatePlay();
+  }
+
+  function seek(index: number) {
+    if (!Number.isFinite(index)) return;
+    pause();
+    show(frames[Math.max(0, Math.min(end, Math.round(index)))]);
+  }
+
+  function tick(now: number) {
+    if (raf === null) return;
+    if (!host.isConnected || dialog?.open === false || document.hidden || reduced.matches) return pause();
+    // Keep fractional samples between paints, especially at the slowest speed.
+    position += Math.max(0, now - last) * fs * Number(speed.value) / 1000;
+    last = Math.max(last, now);
+    if (position >= end) return seek(end);
+    raf = requestAnimationFrame(tick);
+    show(frames[Math.floor(position)]);
+  }
+
+  play.addEventListener("click", () => {
+    if (raf !== null || reduced.matches) return pause();
+    position = current && current.index < end ? current.index : 0;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+    updatePlay();
+    show(frames[position]);
+  }, events);
+  slider.addEventListener("pointerdown", pause, events);
+  slider.addEventListener("input", () => seek(slider.valueAsNumber), events);
+  // In summary mode the slider already sits at 0. Selecting that first
+  // sample explicitly doesn't trigger a native input event.
+  slider.addEventListener("click", () => { if (!current) seek(slider.valueAsNumber); }, events);
+  slider.addEventListener("keydown", e => { if (!current && e.key === "Home") seek(0); }, events);
+  phases.forEach((button, i) => button.addEventListener("click", () => seek(stops[i].index), events));
+  reset.addEventListener("click", () => { pause(); show(null); }, events);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); }, events);
+  dialog?.addEventListener("close", pause, events);
+  reduced.addEventListener("change", () => { pause(); updatePlay(); }, events);
+  updatePlay();
+  return {
+    pause, seek,
+    get current() { return current; },
+    dispose() { pause(); controller.abort(); host.replaceChildren(); },
+  };
+}

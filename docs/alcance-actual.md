@@ -2,7 +2,7 @@
 
 > v1.5: ocho ejemplos ventriculares usan fuentes diferenciadas; véase el [contrato actual](ventricular-source-v1.5.md). No implica validación clínica ni cambios en los ritmos disponibles.
 
-Producto 1.5.0; la fecha o etiqueta de versión no acredita validación clínica. La [matriz generada de los 63 presets activos](estado-presets.md) identifica la configuración predeterminada; esta tabla aclara las fases y combinaciones. La procedencia del caso actual se consulta con `modelProvenance(c)` y se apoya en `realisticModelFor(c)`, la misma selección del motor. La estrategia histórica del catálogo no determina si el caso usa núcleos o una población aprendida.
+Producto 1.6.0. La fecha o etiqueta de versión no acredita validación clínica. La [matriz generada de los 63 presets activos](estado-presets.md) identifica la configuración predeterminada; esta tabla aclara las fases y combinaciones. La procedencia del caso actual se consulta con `modelProvenance(c)` y se apoya en `realisticModelFor(c)`, la misma selección del motor. La estrategia histórica del catálogo no determina si el caso usa núcleos o una población aprendida.
 
 | Familia | Aguda | Hiperaguda | Evolutiva | ST resuelto (`chronic`) |
 |---|---|---|---|---|

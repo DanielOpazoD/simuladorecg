@@ -7,6 +7,7 @@ import "./ui/measurement-presentation.css";
 import { findingTarget } from "./ui/reading-focus";
 import { readingOverlay } from "./ui/reading-overlay";
 import { renderAutomaticIntervals } from "./ui/automatic-intervals";
+import { openLeadMap } from "./ui/lead-map";
 import { mountLeadExplorer, type LensMode } from "./ui/lead-explorer";
 import { presetTitle } from "./presets/nomenclature";
 import { APP_VERSION } from "./ui/version";
@@ -130,7 +131,7 @@ try {
 }
 applyTheme(readTheme());
 const root = $("#app");
-root.innerHTML = `<header class="topbar"><a class="brand" href="#" aria-label="ECG Lab, inicio">${icon("pulse")}<span>ECG<span class="brand-light">lab</span></span></a><nav aria-label="Herramientas"><button class="btn mobile-cases" data-action="catalog">${icon("menu")}<span>Casos</span></button>${btn("quiz", "Practicar", "quiz")}${btn("export", "Exportar", "download")}${btn("theme", "Tema", "sun", "icon-button")}</nav></header>
+root.innerHTML = `<header class="topbar"><a class="brand" href="#" aria-label="ECG Lab, inicio">${icon("pulse")}<span>ECG<span class="brand-light">lab</span></span></a><nav aria-label="Herramientas"><button class="btn mobile-cases" data-action="catalog">${icon("menu")}<span>Casos</span></button><button class="btn map-opener" type="button" data-action="lead-map" aria-haspopup="dialog" aria-label="Explorar el latido y las derivaciones" title="Corazón 3D y mapa de derivaciones" disabled>${icon("compass")}<span>Explorar</span></button>${btn("quiz", "Practicar", "quiz")}${btn("export", "Exportar", "download")}${btn("theme", "Tema", "sun", "icon-button")}</nav></header>
  <div class="app-layout"><aside class="sidebar" id="catalog"><div class="sidebar-head"><h2 class="sr-only">Biblioteca de patrones</h2><button class="text-button" data-action="catalog-index" aria-controls="catalog-families">Casos</button><span id="catalog-family-title"></span>${btn("close-catalog", "Cerrar", "close", "mobile-cases icon-button")}</div><nav id="catalog-families" class="catalog-families" aria-label="Familias de ECG"></nav><div class="catalog-result-bar"><span id="catalog-count" role="status" aria-live="polite"></span><button type="button" class="catalog-clear" data-action="clear-search" hidden>Limpiar filtros</button></div><div id="case-list" class="case-list"></div><label class="search-box">${icon("search")}<input id="case-search" type="search" placeholder="Buscar ECG…" aria-label="Buscar caso"/></label></aside>
  <main class="workspace"><section class="case-heading"><div><div class="case-category sr-only" id="case-category">RITMOS</div><div class="case-title-row"><h1 id="case-title">Ritmo sinusal</h1><button type="button" class="btn icon-button case-reset" data-action="reset" aria-label="Reiniciar ECG" title="Reiniciar ECG">${icon("reset")}</button></div><p id="case-variant-title" class="case-variant-title" hidden></p></div></section>
  <div class="case-summary-row"><section id="diagnosis-navigation" class="diagnosis-navigation" aria-label="Variantes del patrón" hidden></section>
@@ -407,6 +408,9 @@ function syncTraceTools() {
   pause.hidden = !monitorMode;
   $("#monitor-state").textContent = !ready ? "SIN SEÑAL" : session.paused ? "CONGELADO" : "REPRODUCCIÓN";
   const practice = !!quiz && !quiz.answer;
+  const map = $<HTMLButtonElement>('[data-action="lead-map"]');
+  map.disabled = !ready || practice;
+  map.hidden = practice;
   const auto = $<HTMLButtonElement>('[data-action="automatic"]');
   auto.disabled = !ready || !paper || practice;
   auto.setAttribute("aria-pressed", String(automaticOn && !auto.disabled));
@@ -1031,6 +1035,11 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
     $<HTMLInputElement>("#case-search").value = ""; renderCatalog();
     $("#case-list").scrollTop = 0;
     $("[data-action=catalog-index]").focus({preventScroll:true});
+  },
+  "lead-map": () => {
+    if (!session.canExport || !session.signal || (quiz && !quiz.answer)) return;
+    const title = $("#case-title").textContent ?? "";
+    openLeadMap(c, session.signal, session.measurement, session.selectedBeat, title);
   },
   compare: () => openComparison(),
   "clear-search": () => {
