@@ -1,0 +1,8 @@
+# Lectura simultánea · contrato previo sobre b9a6d15
+
+1. Dos relojes, una sola derivación visible y un salto desde la lupa al caso genérico dificultan comprobar qué cambia con el punto de vista. Evitar atribuir al registro las amplitudes, el vector o la mecánica del corazón de referencia.
+2. El instrumento de lectura comparte las muestras finales del fragmento de Caso. La escena original sigue los límites del simulador en el dominio de [latido en fase](latido-en-fase.md). El atlas completo conserva su propio reloj. La miniatura y el detalle usan escalas compartidas dentro de cada formato. Son vistas de la misma señal sintética.
+3. Cambiar una derivación, girar o comparar debe desplazar el cursor 0 muestras. El cruce de ambas líneas verticales con sus curvas debe reproducir el índice del control deslizante. Los doce resúmenes conservan muestras, polaridad convencional y referencia previa al QRS, con una escala común. La lectura del papel permanece idéntica.
+4. Las fases proceden de eventos simulados. No trasladar las medidas de la lupa a los límites del modelo. Sin QRS organizado se omiten tira, comparación y enlace. Con mala referencia se puede ver la señal, se inhiben las preguntas cuantitativas. Si falla WebGL se conservan los trazados y los mapas.
+5. Refutar si hay diferencias de índice, escalas distintas entre los canales simultáneos, acceso prematuro a respuestas en práctica o escenas normales asociadas a casos fuera del dominio.
+6. Contrastar los SVG con las muestras del worker y el reloj de MQ con sus marcas, probar ida y vuelta en móvil y escritorio, movimiento reducido, fallos gráficos y preguntas. Requiere evaluación independiente sobre utilidad para reconocer la polaridad y distinguir referencia de señal.

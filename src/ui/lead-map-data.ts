@@ -48,7 +48,7 @@ export interface LeadMapData {
 /** A measured beat index is not a model index. Use the existing audit pairing
  * only to locate the requested beat. The model owns the QRS limits, as for ST.
  * Prefer the same population as the clinical reading in mixed rhythms. */
-function chooseBeat(s: Signal, m?: Measurement | null, selectedBeat?: number): number | undefined {
+function chooseBeat(s: Signal, m?: Measurement | null, selectedBeat?: number, time?: number): number | undefined {
   const length = s.leads.I?.length;
   if (!length || !Number.isFinite(s.fs) || s.fs <= 0 ||
       LEADS.some(lead => s.leads[lead]?.length !== length)) return undefined;
@@ -61,6 +61,16 @@ function chooseBeat(s: Signal, m?: Measurement | null, selectedBeat?: number): n
     return !beats.some((other, j) =>
       i !== j && other.time <= until && other.time + (other.qrs ?? 0) >= from);
   });
+  if (time !== undefined && Number.isFinite(time)) {
+    // Prefer the eligible complex containing the visible magnifier cursor.
+    // A late T is often nearer the next QRS than its own onset.
+    const inside = candidates.filter(i => {
+      const b = beats[i];
+      return time >= b.time-(b.pr??0) && time <= b.time+(b.qt??b.qrs!);
+    });
+    if (inside.length === 1) return inside[0];
+    return candidates.sort((a,b) => Math.abs(beats[a].time-time)-Math.abs(beats[b].time-time))[0];
+  }
   if (m?.beats.length) {
     const selected = m.beats[selectedBeat ?? representativeBeat(m, 10)];
     const target = referenceForMeasurement(s, m).pairs.find(p => p.measured === selected)?.source;
@@ -109,7 +119,7 @@ function acquiredStrip(s: Signal, beatIndex: number, quantify: boolean): LeadMap
   return maxMv > 0 ? { beatIndex, start: first / fs, fs, qrsStart, qrsEnd, maxMv, leads } : null;
 }
 
-export function leadMapData(c: ECGCase, s: Signal, m?: Measurement | null, selectedBeat?: number): LeadMapData {
+export function leadMapData(c: ECGCase, s: Signal, m?: Measurement | null, selectedBeat?: number, time?: number): LeadMapData {
   const { displayed, reversed } = acquiredModelAxis(c, s);
   if (c.rhythm === "vf" || c.rhythm === "asystole" || !s.events.beats.length)
     return { axis: null, reversed, caution: "No hay un QRS organizado para comparar.", strip: null };
@@ -121,13 +131,18 @@ export function leadMapData(c: ECGCase, s: Signal, m?: Measurement | null, selec
   if (polymorphic) notes.push("El QRS cambia entre latidos. No hay un eje único.");
   else if (axis === null) notes.push("El modelo no define un eje QRS para este registro.");
 
-  const i = chooseBeat(s, m, selectedBeat);
+  const i = chooseBeat(s, m, selectedBeat, time);
   const limit = i === undefined ? null : amplitudeLimit(c, s, i);
   const strip = i === undefined ? null : acquiredStrip(s, i, !limit && !polymorphic);
   if (!strip) notes.push("Falta un complejo completo común a las doce derivaciones.");
   else if (!polymorphic && limit) notes.push(limit);
   else if (s.events.beats[strip.beatIndex].kind === "normal" && s.events.beats.some(b => b.kind === "pvc"))
     notes.push("Se muestra un latido sin extrasístole ventricular.");
+  if (strip && time !== undefined) {
+    const cursor = Math.round((time-strip.start)*s.fs);
+    if (!(cursor >= 0 && cursor < strip.leads.I.samples.length))
+      notes.push("El instante de la lupa queda fuera del latido disponible. Se muestra su QRS.");
+  }
   return { axis, reversed, caution: notes.join(" ") || null, strip };
 }
 

@@ -1,7 +1,7 @@
 /* Adaptación del visor de MQ1995 para ECG Lab, 2026-12-29.
  * SPDX-License-Identifier: GPL-3.0-or-later
- * Only presentation and navigation change. All anatomy, ECG rendering,
- * movement, timing, projections and phase descriptions come from MQ1995. */
+ * The atlas keeps MQ1995's controls and clock. The embedded case scene
+ * selects individual frames of the original normal animation. */
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
@@ -15,6 +15,8 @@
     if (parent === window) document.body.textContent = 'Para ver el atlas se necesita WebGL 2.';
   }
   const settings = new URLSearchParams(location.hash.slice(1));
+  const caseScene = settings.get('escena') === 'caso';
+  if (caseScene) document.documentElement.dataset.scene = 'case';
   const themes = ['chiaro', 'scuro'];
   const theme = themes.includes(settings.get('tema')) ? settings.get('tema') : 'chiaro';
   const views = [
@@ -31,6 +33,94 @@
   };
   const icon = d => '<svg viewBox="0 0 24 24" class="i" aria-hidden="true"><path d="' + d + '"/></svg>';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function mountOrbit() {
+    const action = document.createElement('div');
+    action.id = 'mq-orbit';
+    action.append(byId('n-centro'), byId('b-eti'));
+    document.querySelector('.stage').append(action);
+  }
+
+  // Use the original anatomical anchors and visibility checks. One group
+  // per view keeps narrow case panels readable. Full labels stay in Atlas.
+  function sceneLabels(engine) {
+    const names = new Map([
+      ['Nodo senoatriale', 'Nodo SA'], ['Nodo atrioventricolare', 'Nodo AV'],
+      ['Fascio di Bachmann', 'Bachmann'], ['Fibre di Purkinje', 'Purkinje'],
+      ['Branca destra', 'Rama der.'], ['Branca sinistra', 'Rama izq.'],
+      ['Atrio destro', 'AD'], ['Atrio sinistro', 'AI'], ['Setto interventricolare', 'Tabique IV'],
+      ['Ventricolo destro', 'VD'], ['Ventricolo sinistro', 'VI'],
+      ['Auricola destra', 'Orejuela der.'], ['Auricola sinistra', 'Orejuela izq.'],
+      ['Valvola mitrale', 'Mitral'], ['Valvola tricuspide', 'Tricúspide'],
+      ['Valvola aortica', 'Aórtica'], ['Valvola polmonare', 'Pulmonar'],
+    ]);
+    for (const label of engine.ETIS) {
+      if (!names.has(label.n)) continue;
+      label.d.textContent = names.get(label.n);
+      label.w = 0;
+    }
+    const button = byId('b-eti');
+    function show(enabled) {
+      const mode = engine.st.mode;
+      const group = mode === 'valvole' ? 'valvole' : mode === 'intero' ? 'camere' : 'conduzione';
+      engine.usaEti(enabled ? [group] : [], false);
+    }
+    button.onclick = () => show(!engine.etiOn.size);
+    window.addEventListener('keydown', event => {
+      if (event.code !== 'KeyL' || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.stopImmediatePropagation();
+      if (!event.repeat) button.click();
+    }, true);
+    return () => show(engine.etiOn.size > 0);
+  }
+
+  // No waveform, measurements or case identifiers cross the frame boundary.
+  // The time belongs to the MQ model. External controls always select a
+  // paused frame and the renderer paints the latest request on its next tick.
+  function presentScene(engine) {
+    const { st, SC, NORM, heart, cond, setView, setMode, setLead, redraw } = engine;
+    if (SC !== NORM || SC.L !== 860 || settings.get('ritmo') !== 'normale') return failed();
+    const leads = new Set(Array.from(byId('der').options, option => option.value));
+    const validTime = t => Number.isFinite(t) && t >= 0 && t < SC.L;
+    const stage = byId('stage');
+    byId('app').dataset.map = 'cuore';
+    stage.setAttribute('aria-label', 'Corazón sinusal de referencia. Arrastra para girar o usa las teclas Q y E.');
+    stage.tabIndex = 0;
+    mountOrbit();
+    stage.addEventListener('webglcontextlost', failed);
+    engine.play(false);
+    engine.usaTema(theme);
+    // The synthetic vector, its projection and electrodes describe the
+    // atlas ECG, not the case. Leave only anatomy, conduction and lighting.
+    for (const layer of heart.parent.children) {
+      if (layer !== heart && layer !== cond.g && !layer.isLight)
+        layer.traverse(node => node.layers.disableAll());
+    }
+    const refreshLabels = sceneLabels(engine);
+    function perspective(mode) {
+      if (mode === 'intero' || mode === 'trasparente') setView('cuore');
+      setMode(mode);
+      refreshLabels();
+    }
+    if (st.dis || st.body || st.eye || st.mode === 'intero' || st.mode === 'trasparente') setView('cuore');
+    refreshLabels();
+    if (!validTime(st.t)) st.t = 0;
+    window.addEventListener('message', event => {
+      if (parent === window || event.source !== parent || event.origin !== location.origin) return;
+      const msg = event.data;
+      if (msg?.type !== 'mq:scene' || !validTime(msg.t) || !leads.has(msg.lead) ||
+          !modes.some(([name]) => name === msg.mode)) return;
+      if (st.mode !== msg.mode) perspective(msg.mode);
+      if (st.lead !== msg.lead) setLead(msg.lead);
+      if (st.t !== msg.t) {
+        st.t = msg.t;
+        redraw();
+      }
+    });
+    redraw();
+    // Do not expose the old vector from MQ's initial, unfiltered paint.
+    requestAnimationFrame(() => send('ready'));
+  }
 
   function present(engine) {
     const { st, setLead, setMode, setView, play } = engine;
@@ -49,10 +139,7 @@
       modes.map(([key, name]) => '<button type="button" data-mq-mode="' + key + '">' + name + '</button>').join('') +
       '</div><div id="mq-key"><span>Frente eléctrico</span><span>Despolarización</span><span>Repolarización</span></div>';
     app.append(tools);
-    const action = document.createElement('div');
-    action.id = 'mq-orbit';
-    action.append(byId('n-centro'), byId('b-eti'));
-    document.querySelector('.stage').append(action);
+    mountOrbit();
 
     // Keep MQ's own controls and listeners, including the canvas timeline,
     // keyboard stepping, the original voltage and the original time scale.
@@ -181,14 +268,24 @@
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
       event.preventDefault();
       send('back');
+    } else if (caseScene && ((event.key === ' ' && event.target.tagName !== 'BUTTON') ||
+               (!event.metaKey && !event.ctrlKey && !event.altKey &&
+               (/^\d$/.test(event.key) || event.key.startsWith('Arrow'))))) {
+      // The surrounding case owns playback, stepping and map selection.
+      event.stopImmediatePropagation();
+      event.preventDefault();
     }
   }, true);
+  if (caseScene) window.addEventListener('hashchange', event => event.stopImmediatePropagation(), true);
   // MQ installs its public viewer after the asynchronous mesh, shaders and
   // example are ready. Wait for its first draw before exposing the controls.
   function start() {
     if (byId('load-t')?.textContent.includes('WebGL')) return failed();
     if (byId('load') || !window.__ecg) return setTimeout(start, 80);
-    try { present(window.__ecg); }
+    try {
+      if (caseScene) presentScene(window.__ecg);
+      else present(window.__ecg);
+    }
     catch (error) { console.error(error); failed(); }
   }
   start();

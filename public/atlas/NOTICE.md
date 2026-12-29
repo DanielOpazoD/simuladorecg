@@ -10,6 +10,10 @@ El HTML de origen conserva su motor y sus datos. Solo se añaden referencias a
 `visor.css` y `visor.js` al final de la cabecera. El [código fuente del visor](source.zip)
 incluye el programa original, las adaptaciones y las instrucciones para reproducirlo.
 
+En el modo de escena del caso el visor muestra fotogramas del latido sinusal de
+referencia que elige la página contenedora. La escena oculta el ECG, el vector
+y los electrodos del ejemplo. Conserva el corazón y su mecánica ilustrativa.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 

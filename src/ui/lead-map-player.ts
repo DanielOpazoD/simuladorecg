@@ -41,6 +41,7 @@ export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (fr
     const previous = current;
     current = frame;
     slider.valueAsNumber = frame?.index ?? 0;
+    slider.style.setProperty("--lm-progress", (100 * slider.valueAsNumber / end) + "%");
     clock.value = frame ? elapsed(frame.ms) : "— ms";
     slider.setAttribute("aria-valuetext", frame ? `${frame.phase}, ${clock.value}` : "Resumen del latido");
     if (frame?.phase !== previous?.phase) {

@@ -30,6 +30,10 @@ El HTML de origen conserva su motor y sus datos. Solo se añaden referencias a
 `visor.css` y `visor.js` al final de la cabecera. El [código fuente del visor](source.zip)
 incluye el programa original, las adaptaciones y las instrucciones para reproducirlo.
 
+En el modo de escena del caso el visor muestra fotogramas del latido sinusal de
+referencia que elige la página contenedora. La escena oculta el ECG, el vector
+y los electrodos del ejemplo. Conserva el corazón y su mecánica ilustrativa.
+
 Uso educativo. Los ritmos son ejemplos sintéticos del atlas. Las traducciones y
 el contenido docente del original están pendientes de revisión clínica.
 
@@ -62,6 +66,19 @@ del ZIP con la adaptación. Para utilizar el visor de forma independiente, ejecu
 [el ejemplo de corte cardíaco](http://127.0.0.1:4173/visor.html#lang=es&ritmo=normale&der=D2&aspetto=spaccato&t=252&tema=chiaro)
 en un navegador con WebGL 2. El código de ECG Lab y una conexión a Internet
 son opcionales para este procedimiento.
+
+## Mostrar solo la anatomía
+
+Añade `&escena=caso` al fragmento del ejemplo anterior. Solo el ejemplo
+`ritmo=normale` admite este modo. La página que lo contiene, servida desde
+el mismo origen, puede avanzar la escena dentro de un iframe con
+`sandbox="allow-scripts"`. Después de recibir `mq:ready` puede enviar a
+su ventana mensajes `{{type:"mq:scene",t:240,mode:"spaccato",lead:"D2"}}`.
+El tiempo del atlas se expresa en milisegundos, desde 0 hasta antes de 860.
+Los modos son `spaccato`, `intero`, `trasparente` y `valvole`. Las
+derivaciones son D1, D2, D3, aVR, aVL, aVF y V1 a V6. La escena permanece
+en pausa y no recibe las muestras del ECG. El atlas completo conserva su
+reproductor independiente.
 
 Para actualizar la interfaz modifica `visor.js` o `visor.css` y ejecuta de
 nuevo ambos comandos. Para recompilar el motor de origen desde sus módulos,

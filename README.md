@@ -1,10 +1,10 @@
-# ECG Lab — v1.7.0
+# ECG Lab — v1.8.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
 
 ## Explorar el latido
 
-Pulsa **Explorar**. En **Caso**, arrastra sobre el trazado para comparar un instante entre las doce derivaciones. En **Atlas 3D**, estudia las animaciones originales de MQ1995 en la misma ventana. Cada modo usa su propia señal. Al volver a **Caso** se conserva el punto de lectura. La [guía](docs/explorar-latido.md) explica los controles, la procedencia de cada animación y sus límites.
+Pulsa **Explorar** en ritmo sinusal. **Caso** abre el QRS del registro, la anatomía de MQ1995 vinculada por fases cuando es compatible y las doce derivaciones en miniatura. Para comparar dos polaridades pulsa **V1 → Comparar**. Elige una fase o arrastra el cursor en la tira. **Atlas 3D** permite estudiar por separado los ejemplos completos de MQ1995 sin salir de la pantalla. Al volver a **Caso** se conserva el punto de lectura. La [guía](docs/explorar-latido.md) explica los controles, la procedencia de cada animación y sus límites.
 
 ## Ciclo actual: fidelidad de la señal
 

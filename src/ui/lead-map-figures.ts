@@ -1,5 +1,5 @@
 import type { MotionFrame } from "./lead-map-motion";
-import type { Lead } from "../engine/types";
+import { LEADS, type Lead } from "../engine/types";
 import { LIMB_ANGLES, projection, type LeadMapStrip, type LimbLead } from "./lead-map-data";
 
 type Point = [number, number];
@@ -106,51 +106,99 @@ export function triangleSvg(axis: number | null, selected: Bipolar) {
 }
 
 const decimal = (n: number) => String(n).replace(".",",");
-export function stripHtml(strip: LeadMapStrip, lead: Lead) {
-  const { samples, baseline, positiveMv, negativeMv } = strip.leads[lead];
-  const w = 480, h = 168;
-  // Use a 40 ms reference interval. Choose a common vertical
-  // scale once per beat, never per lead. All 12 traces must fit.
+
+function tracePath(strip: LeadMapStrip, lead: Lead, width: number, zero: number, gain: number) {
+  const { samples, baseline } = strip.leads[lead];
+  return Array.from(samples, (mv,i) => {
+    const x = i * width / (samples.length-1);
+    return `${i?"L":"M"}${x.toFixed(2)} ${(zero-(mv-baseline)*gain).toFixed(2)}`;
+  }).join("");
+}
+
+/** One gain across the row. The twelve small charts retain every sample
+ * even when the viewport is too narrow to distinguish each point. */
+export function mountReel(container: HTMLElement, strip: LeadMapStrip) {
+  const gain = 23 / strip.maxMv, end = strip.leads.I.samples.length-1;
+  container.innerHTML = LEADS.map(lead => `<button type="button" data-reel="${lead}" aria-label="Explorar ${lead}">
+    <span>${lead}</span><svg viewBox="0 0 84 54" preserveAspectRatio="none" aria-hidden="true">
+      <path stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"
+        d="${tracePath(strip,lead,84,27,gain)}"/>
+      <circle r="2.6" fill="var(--accent)" stroke="var(--surface)" stroke-width=".7"/>
+    </svg></button>`).join("");
+  const buttons = container.querySelectorAll<HTMLButtonElement>("button");
+  const dots = Array.from(buttons,button=>button.querySelector("circle")!);
+  return {
+    select(lead:Lead, peer?:Lead) {
+      buttons.forEach((b,i) => {
+        b.setAttribute("aria-pressed",String(LEADS[i]===lead));
+        b.classList.toggle("is-peer", LEADS[i]===peer);
+      });
+    },
+    move(frame:MotionFrame|null) {
+      container.classList.toggle("tracked", !!frame);
+      if (!frame) return;
+      const x = String(84 * frame.index / end);
+      dots.forEach((dot,i) => {
+        const row = strip.leads[LEADS[i]];
+        dot.setAttribute("cx",x);
+        dot.setAttribute("cy",String(27-(row.samples[frame.index]-row.baseline)*gain));
+      });
+    },
+  };
+}
+
+export function stripHtml(strip: LeadMapStrip, lead: Lead, peer?: Lead) {
+  const { samples, positiveMv, negativeMv } = strip.leads[lead];
+  const w = 480, h = peer ? 216 : 168, base = peer ? h/4 : h/2;
+  // One visible reference per channel, common gain and sample window.
   const x = (i:number) => w * i / (samples.length - 1);
   const step = x(.04 * strip.fs);
-  const minimum = strip.maxMv * step / (h / 2 - 9);
-  const unit = [.1,.2,.4,.5,.6,.8,1,1.5,2,5].find(mv => mv >= minimum) ?? Math.ceil(minimum);
-  const y = (mv:number) => h/2 - (mv - baseline) * step / unit;
-  const path = Array.from(samples, (mv, i) => `${i?"L":"M"}${x(i).toFixed(2)} ${y(mv).toFixed(2)}`).join("");
-  // Subdivide each 40 ms interval in 2 or 4 to retain a fine grid at short RR.
-  const divisions = step > 35 ? 4 : 2;
+  const minimum = strip.maxMv * step / (base - 8);
+  const unit = [.1,.2,.25,.3,.4,.5,.6,.8,1,1.5,2,5].find(mv => mv >= minimum) ?? Math.ceil(minimum);
+  const divisions = step >= 23 ? 4 : 2;
   const grid = (k:number) => {
     let d = "";
     for (let i=0; i*step<=w; i+=k) d += `M${i*step} 0V${h}`;
-    for (let i=0; i*step<=h/2; i+=k) d += `M0 ${h/2+i*step}H${w}M0 ${h/2-i*step}H${w}`;
+    for (const zero of peer ? [base,3*base] : [base]) {
+      d += `M0 ${zero}H${w}`;
+      for (let i=k; i*step<=base; i+=k) d += `M0 ${zero+i*step}H${w}M0 ${zero-i*step}H${w}`;
+    }
     return d;
   };
   const onset = x(strip.qrsStart), width = x(strip.qrsEnd) - onset;
   const peaks = positiveMv !== null && negativeMv !== null
     ? ` Desviación máxima hacia arriba ${positiveMv.toFixed(2).replace(".",",")} mV y hacia abajo ${Math.abs(negativeMv).toFixed(2).replace(".",",")} mV respecto a la referencia previa al QRS.` : "";
+  const trace = (key: Lead,zero:number) => `<path d="${tracePath(strip,key,w,zero,step/unit)}" class="lm-signal" stroke="var(--ink)" stroke-width="1.9" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"/>`;
+  const label = (key:Lead,top:number)=>`<text x="9" y="${top+18}" fill="var(--ink)" font-weight="650" font-size="15">${key}</text>`;
+  const point = `<circle r="4.1" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.4"/>`;
   return `<figure class="lm-trace">
-    <svg viewBox="0 0 ${w} ${h}" class="lm-wave" data-lead="${lead}" data-unit="${unit}" data-start="${strip.start}" data-fs="${strip.fs}" role="img" aria-label="Latido de ${lead} desde ${decimal(strip.start)} s. QRS del modelo resaltado.${peaks}">
+    <svg viewBox="0 0 ${w} ${h}" class="lm-wave" data-lead="${lead}" data-unit="${unit}" data-start="${strip.start}" data-fs="${strip.fs}" role="img" aria-label="Latido de ${lead}${peer ? " y "+peer+" a la misma escala" : ""} desde ${decimal(strip.start)} s. QRS del modelo resaltado.${peer ? "" : peaks}">
       <rect x="${onset}" y="0" width="${width}" height="${h}" fill="var(--lm-mint)"/>
       <path d="${grid(1 / divisions)}" stroke="var(--lm-grid)" stroke-width=".65" fill="none"/>
       <path d="${grid(5 / divisions)}" stroke="var(--lm-major)" stroke-width=".85" fill="none"/>
-      <path d="${path}" class="lm-signal" stroke="var(--ink)" stroke-width="1.9" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"/>
+      ${trace(lead,base)}
+      ${peer ? label(lead,0)+label(peer,h/2)+trace(peer,3*base)+`<path d="M0 ${h/2}H480" stroke="var(--lm-major)"/>` : ""}
       <g class="lm-cursor" visibility="hidden" aria-hidden="true">
-        <path stroke="var(--accent)" d="M0 0V${h}" stroke-width="1.4"/>
-        <circle r="4.3" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.4"/>
+        <path stroke="var(--accent)" d="M0 0V${h}" stroke-width="1.25" opacity=".75"/>
+        ${point}${peer ? point : ""}
       </g>
     </svg>
     <figcaption><span>QRS del modelo</span><span>1 cuadro = ${40 / divisions} ms × ${decimal(unit / divisions)} mV</span></figcaption>
   </figure>`;
 }
 
-export function moveCursor(wave: SVGSVGElement, strip: LeadMapStrip, lead: Lead, frame: MotionFrame | null) {
+export function moveCursor(wave: SVGSVGElement, strip: LeadMapStrip, lead: Lead, frame: MotionFrame | null, peer?:Lead) {
   const cursor = wave.querySelector<SVGGElement>(".lm-cursor")!;
   cursor.setAttribute("visibility",frame ? "visible" : "hidden");
   if (!frame) return;
-  const { width,height } = wave.viewBox.baseVal, { samples,baseline } = strip.leads[lead];
-  const step = width / (samples.length-1);
-  const y = height/2-(samples[frame.index]-baseline)*step*strip.fs*.04/Number(wave.dataset.unit);
+  const { width,height } = wave.viewBox.baseVal;
+  const step = width / (strip.leads[lead].samples.length-1);
+  const base = height / (peer ? 4 : 2);
   cursor.dataset.index = String(frame.index);
   cursor.setAttribute("transform",`translate(${step*frame.index} 0)`);
-  cursor.querySelector("circle")!.setAttribute("cy",String(y));
+  cursor.querySelectorAll("circle").forEach((point,i) => {
+    const {samples,baseline} = strip.leads[i && peer ? peer : lead];
+    const y = (1 + 2*i)*base - (samples[frame.index]-baseline) * step*strip.fs*.04/Number(wave.dataset.unit);
+    point.setAttribute("cy",String(y));
+  });
 }

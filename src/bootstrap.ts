@@ -5,5 +5,6 @@ import './ui/workspace.css';
 import './ui/paper-first.css';
 import './ui/reading-dialogs.css';
 import './ui/lead-map.css';
+import "./ui/lead-map-focus.css";
 import { installAccessibility } from './ui/accessibility';
 installAccessibility();

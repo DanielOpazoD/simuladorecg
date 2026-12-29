@@ -7,6 +7,7 @@ export const esc = (s: unknown) =>
       ]!,
   );
 const paths: Record<string, string> = {
+  compareLeads: "M2 7c3-3 6-3 10 0s7 3 10 0M2 17c3-3 6-3 10 0s7 3 10 0",
   heart: "M12 21 4 13C-3 5 7-1 12 6c5-7 15-1 8 7z",
   compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM17 7l-3 7-7 3 3-7zM10 10l4 4",
   triangle: "M2 4h20L12 21z",

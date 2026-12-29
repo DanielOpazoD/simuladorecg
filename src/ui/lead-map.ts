@@ -3,10 +3,13 @@ import { PRECORDIAL_LEADS } from "../engine/lead-registry";
 import { esc, icon, options } from "./helpers";
 import { openDialog } from "./dialog";
 import { leadMapData, LIMB_ANGLES, type LimbLead } from "./lead-map-data";
-import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, triangleSvg, wheelSvg, type Bipolar } from "./lead-map-figures";
+import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, mountReel, triangleSvg, wheelSvg, type Bipolar } from "./lead-map-figures";
 import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-lesson";
 import { thoraxSvg } from "./lead-map-thorax";
 
+import { phaseLink } from "./lead-map-sync";
+import { mountScene } from "./lead-map-scene";
+import { pairLesson, suggestedPeer } from "./lead-map-pair";
 import { mountPlayer } from "./lead-map-player";
 import { mountHeart } from "./lead-map-heart";
 import { leadMotion, type MotionFrame } from "./lead-map-motion";
@@ -33,11 +36,17 @@ function challengeHtml(card: Challenge, answer?: number) {
 
 /** One snapshot of the current case. Navigating the map never edits the
  * generator, case, paper magnification, active calipers or answer state. */
-export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string) {
-  const data = leadMapData(c, signal, measurement, beat);
+export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string,
+    entry: { lead?: Lead; pair?: Lead; time?: number; focus?: "before"|"after"|"j" } = {}) {
+  const data = leadMapData(c, signal, measurement, beat, entry.time);
   const motion = data.strip ? leadMotion(c,signal,data.strip) : null;
   let view: View = "heart";
   const selected: Record<View,Lead> = { heart:"II", axis:"II", triangle:"II", chest:"V1" };
+  let peer: Lead | undefined;
+  syncLead(entry.lead ?? "II");
+  peer = data.strip && entry.pair !== selected.heart ? entry.pair : undefined;
+  let challenge: Challenge | null = null;
+  let asking = false;
   const tabBar = ids.map(id => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
     aria-controls="lm-panel" tabindex="${id === view ? 0 : -1}" aria-selected="${id === view}">
     ${icon(views[id].symbol)}${views[id].label}</button>`).join("");
@@ -45,8 +54,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     `<section id="lead-map"><div class="lm-tabs" role="tablist" aria-label="Vistas del latido">${tabBar}</div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
       <figure class="lm-diagram">
-        <div class="lm-anatomy"><canvas class="lm-heart" tabindex="0" aria-label="Corazón en tres dimensiones. Arrastra o usa las flechas para girar."></canvas>
-          <div class="lm-orbit"><span class="lm-heart-hint">Cargando anatomía…</span><button type="button" aria-label="Centrar corazón" title="Centrar corazón" data-heart-center>${icon("reset")}</button></div>
+        <div class="lm-anatomy"><div class="lm-native"><canvas class="lm-heart" tabindex="0" aria-label="Corazón en tres dimensiones. Arrastra o usa las flechas para girar."></canvas>
+          <div class="lm-orbit"><span class="lm-heart-hint">Cargando anatomía…</span><button type="button" aria-label="Centrar corazón" title="Centrar corazón" data-heart-center>${icon("reset")}</button></div></div>
         </div>
         <div class="lm-geometry"></div>
         <figcaption class="lm-legend"></figcaption>
@@ -54,6 +63,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       <div class="lm-reading"><div class="lm-selection"></div><div class="lm-strip"></div>
         <div class="lm-player"></div><div class="lm-note"></div></div>
     </div>
+    ${data.strip ? '<div class="lm-reel" role="group" aria-label="Doce derivaciones simultáneas a escala común"></div>' : ""}
     <span class="sr-only" aria-live="polite" id="lm-live"></span></section>`,
     `<span class="lm-case" title="${esc(title)}">${esc(title)}</span>${sourceToggle}`);
 
@@ -64,9 +74,22 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const note = get(".lm-note"), strip = get(".lm-strip"), selection = get(".lm-selection");
   const heart = mountHeart(anatomy, !!motion?.mechanical);
   const player = motion?.frames.length ? mountPlayer(get(".lm-player"), motion, paint) : null;
+  const reel = data.strip ? mountReel(get(".lm-reel"),data.strip) : null;
+  const link = data.strip && player ? phaseLink(c,signal,data.strip) : null;
+  const scene = link && mountScene(anatomy,link,() => {
+    if (view !== "heart") return;
+    heartCaption();
+    if (!asking) lastPhase = "";
+    paint(player?.current ?? null);
+  });
   const disposeAtlas = mountStudyAtlas(map, c, () => {
     player?.pause();
+    scene?.suspend();
     return { lead: selected[view], view };
+  },() => {
+    if (view === "heart") heartCaption();
+    if (!asking) lastPhase = "";
+    paint(player?.current ?? null);
   });
   const mv = (x:number) => (Math.abs(x) < .005 ? 0 : x).toFixed(2).replace(".",",").replace("-","−");
   let lastPhase = "";
@@ -85,14 +108,55 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       else if (view === "axis") guide = "La flecha móvil estima la dirección instantánea con I y II." +
         (data.axis === null ? " En este caso no hay un eje medio de referencia." : " La flecha tenue indica el eje medio de referencia.");
       else if (view === "chest") guide = "El punto cambia de tamaño con el voltaje absoluto de la derivación. Mira el trazado para reconocer el signo.";
-      else if (frame.phase === "QRS") guide = motion?.mechanical
-        ? "El frente amarillo recorre los ventrículos. En verde queda la zona activada. La contracción empieza después de la activación eléctrica."
-        : "El color representa la despolarización ventricular durante el QRS. La secuencia regional depende del origen y la conducción del impulso.";
+      else if (frame.phase === "QRS") {
+        heading = "Despolarización ventricular";
+        guide = motion?.mechanical
+          ? "La activación eléctrica precede a la contracción. Sigue el QRS en varias derivaciones y compara el sentido de sus deflexiones."
+          : "El QRS refleja la activación ventricular. Compara su forma entre derivaciones sin cambiar el instante del registro.";
+      }
       else guide = frame.message;
     }
-    const extra = lesson?.challenge && !frame ? `<button type="button" class="lm-text" data-lm-test>Ponlo a prueba${icon("chevron")}</button>` : "";
+    if (view === "heart" && frame && scene?.active) {
+      if (scene.valves) {
+        heading = "Actividad eléctrica y mecánica";
+        guide = "La contracción sigue a la activación eléctrica. La apertura y el cierre valvular ilustran el ciclo de referencia.";
+      } else if (frame.phase === "QRS") {
+        heading = "Despolarización ventricular";
+        guide = "El QRS refleja la activación de los ventrículos. Mueve el cursor por la franja verde para seguir el frente eléctrico.";
+      } else if (frame.phase === "ST–T") {
+        heading = "Repolarización ventricular";
+        guide = "El punto J marca el final del QRS. Sigue el segmento ST hasta la onda T y observa la recuperación eléctrica.";
+      } else if (frame.phase === "Antes del QRS" && frame.atrial > 0) {
+        heading = "Activación auricular y conducción AV";
+        guide = "La P refleja la despolarización auricular. El PR llega desde su inicio hasta el comienzo del QRS.";
+      }
+    }
+    if (view === "heart" && data.strip && frame?.index === data.strip.qrsEnd && !scene?.valves) {
+      heading = "Punto J del modelo";
+      guide = "Aquí termina el QRS y empieza el segmento ST. Compara su nivel con la línea de referencia previa al QRS.";
+    }
+    challenge = !frame ? lesson?.challenge ?? null : null;
+    const pair = view === "heart" && peer && data.strip ?
+      pairLesson(data.strip,lead,peer,frame?.index ?? -1) : null;
+    if (pair) {
+      ({heading,guide,challenge} = pair);
+      // Avoid replacing a focused test button or announcing every sample.
+      if (note.hasAttribute("data-pair") && !asking) {
+        const title = get(".lm-note h3"), text = get(".lm-note p");
+        if (title.textContent !== heading) title.textContent = heading;
+        if (text.textContent !== guide) text.textContent = guide;
+        return;
+      }
+    }
+    note.toggleAttribute("data-pair", !!pair);
+    const extra = challenge ? `<button type="button" class="lm-text" data-lm-test>Ponlo a prueba${icon("chevron")}</button>` : "";
     note.innerHTML = `<h3>${heading}</h3><p>${guide}</p>${warning ? `<p class="lm-caution">${esc(warning)}</p>` : ""}${extra}`;
-    get("#lm-live").textContent = `Derivación ${lead}. ${heading}. ${warning}`;
+    get("#lm-live").textContent = `Derivación ${lead}. ${peer && pair ? "Comparada con "+peer : heading}. ${warning}`;
+  }
+
+  function heartCaption() {
+    caption.innerHTML = scene?.caption || `<span>${motion?.mechanical ? "Activación y contracción ilustrativas" : motion ? "Solo activación ilustrativa" : "Anatomía de referencia"}</span>
+        <a href="./anatomy/README.md" download aria-label="Descargar la fuente y los límites del esquema anatómico" title="Rodero y cols. · CC BY 4.0">${icon("info")}</a>`;
   }
 
   // The clock is shared by all projections. Preserve the original trace path,
@@ -100,14 +164,17 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   function paint(frame: MotionFrame | null) {
     const lead = selected[view];
     const wave = strip.querySelector<SVGSVGElement>(".lm-wave");
-    if (wave && data.strip) moveCursor(wave,data.strip,lead,frame);
-    const phase = frame ? frame.message : "summary";
-    if (phase !== lastPhase) {
+    const other = view === "heart" ? peer : undefined;
+    if (wave && data.strip) moveCursor(wave,data.strip,lead,frame,other);
+    reel?.move(frame);
+    const phase = frame ? [frame.message,frame.atrial > 0,frame.index === data.strip?.qrsEnd].join("/") : "summary";
+    if (!asking && (phase !== lastPhase || other)) {
       lastPhase = phase;
       explain(frame);
     }
     if (view === "heart") {
-      heart.update(frame);
+      scene?.update(frame,lead);
+      if (!scene?.active) heart.update(frame);
       return;
     }
     if (view === "chest") {
@@ -133,9 +200,13 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
 
   function setStrip() {
     const lead = selected[view];
-    warning = [data.caution, c.view.cabrera && lead === "aVR"
+    const other = view === "heart" ? peer : undefined;
+    reel?.select(lead,other);
+    asking = false;
+    note.removeAttribute("data-pair");
+    warning = [data.caution, c.view.cabrera && (lead === "aVR" || other === "aVR")
       ? "Aquí se muestra aVR convencional. En el papel de Cabrera aparece invertida (−aVR)." : null].filter(Boolean).join(" ");
-    strip.innerHTML = data.strip ? stripHtml(data.strip,lead) : "";
+    strip.innerHTML = data.strip ? stripHtml(data.strip,lead,other) : "";
     lastPhase = "";
     paint(player?.current ?? null);
   }
@@ -146,9 +217,14 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     geometry.hidden = view === "heart";
     if (view === "heart") {
       geometry.replaceChildren();
-      caption.innerHTML = `<span>${motion?.mechanical ? "Activación y contracción ilustrativas" : motion ? "Solo activación ilustrativa" : "Anatomía de referencia"}</span>
-        <a href="./anatomy/README.md" target="_blank" rel="noopener" aria-label="Fuente de la anatomía 3D y límites del modelo" title="Rodero y cols. · CC BY 4.0">${icon("info")}</a>`;
-      selection.innerHTML = `<h3>Derivación</h3><select aria-label="Derivación del latido" id="lm-heart-lead">${options([...LEADS],lead)}</select>`;
+      heartCaption();
+      const compare = data.strip ? `<button type="button" data-lm-compare aria-pressed="${!!peer}">
+        ${icon("compareLeads")}Comparar</button>` : "";
+      selection.innerHTML = `<div class="lm-select-row">
+        ${!peer ? '<label for="lm-heart-lead">Derivación</label>' : ""}
+        <select aria-label="Derivación del latido" id="lm-heart-lead">${options([...LEADS],lead)}</select>
+        ${peer ? `<span>y</span><select id="lm-peer" aria-label="Segunda derivación">${options(LEADS.filter(key=>key!==lead),peer)}</select>` : ""}
+        </div>${compare}`;
     } else {
       geometry.innerHTML = view === "axis" ? wheelSvg(data.axis,lead as LimbLead)
         : view === "triangle" ? triangleSvg(data.axis,lead as Bipolar) : thoraxSvg(lead);
@@ -161,6 +237,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   }
 
   function syncLead(lead:Lead) {
+    if (lead === peer) peer = selected.heart;
     selected.heart = lead;
     for (const key of ids) if (views[key].leads.includes(lead)) selected[key] = lead;
   }
@@ -182,9 +259,17 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   });
   map.addEventListener("change",e=>{
     const input = e.target as HTMLSelectElement;
-    if (input.id !== "lm-heart-lead") return;
-    syncLead(input.value as Lead);
-    setStrip();
+    if (input.id === "lm-peer") {
+      peer = input.value as Lead;
+      setStrip();
+    } else if (input.id === "lm-heart-lead") {
+      syncLead(input.value as Lead);
+      if (peer) {
+        const other = get<HTMLSelectElement>("#lm-peer");
+        other.innerHTML = options(LEADS.filter(l=>l!==selected.heart),peer);
+      }
+      setStrip();
+    }
   });
   function choose(target: Element, focus: boolean) {
     const lead = target.getAttribute("data-map-lead") as Lead;
@@ -204,6 +289,21 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   });
   map.addEventListener("click", e => {
     const target = e.target as Element;
+    if (target.closest("[data-lm-compare]") && data.strip) {
+      peer = peer ? undefined : suggestedPeer(selected.heart);
+      render();
+      get("[data-lm-compare]").focus({preventScroll:true});
+      return;
+    }
+    const mini = target.closest<HTMLButtonElement>("[data-reel]");
+    if (mini) {
+      const lead = mini.dataset.reel as Lead;
+      syncLead(lead);
+      if (views[view].leads.includes(lead)) render();
+      else get("#lm-tab-heart").click();
+      if (matchMedia("(max-width:47rem)").matches) strip.scrollIntoView({block:"nearest"});
+      return;
+    }
     const tab = target.closest<HTMLButtonElement>("[data-lm-view]");
     if (tab) {
       view = tab.dataset.lmView as View;
@@ -223,16 +323,22 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       return;
     }
     const button = target.closest<HTMLButtonElement>("[data-lm-test],[data-lm-answer]");
-    if (!button || view === "heart") return;
-    const question = mapLesson(view,selected[view],data).challenge;
-    if (!question) return;
+    if (!button || !challenge) return;
+    asking = true;
+    const question = challenge;
     const answer = button.dataset.lmAnswer;
     player?.pause();
     note.innerHTML = challengeHtml(question,answer === undefined ? undefined : Number(answer));
     note.querySelector<HTMLElement>(answer === undefined ? ".lm-question" : ".lm-response")!.focus();
   });
   render();
+  if (player && data.strip && motion) {
+    const requested = entry.time === undefined ? -1 : Math.round((entry.time - data.strip.start) * data.strip.fs);
+    const stop = motion.stops[entry.focus === "before" ? 0 : entry.focus === "after" ? 2 : 1] ?? motion.stops[1];
+    const target = entry.focus === "j" ? data.strip.qrsEnd : stop.index;
+    player.seek(requested >= 0 && requested < motion.frames.length ? requested : target);
+  }
   dialog.scrollTop = 0;
   // Drop both hidden answers and the captured signal on dismissal.
-  dialog.addEventListener("close", () => { disposeAtlas(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
+  dialog.addEventListener("close", () => { disposeAtlas(); scene?.dispose(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
 }

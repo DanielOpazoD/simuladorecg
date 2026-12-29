@@ -121,6 +121,14 @@ function surface(positions: Float32Array, indices: Uint32Array) {
   return {normals,shade};
 }
 
+// Probe the same canvas and attributes the lightweight renderer will use.
+// If WebGL is disabled, skip the large MQ bundle entirely.
+export function webglAvailable(root: HTMLElement) {
+  const canvas = root.querySelector<HTMLCanvasElement>("canvas.lm-heart");
+  const context = canvas?.getContext("webgl2",{antialias:true,alpha:true});
+  return !!context && !context.isContextLost();
+}
+
 function renderer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, spatial: boolean) {
   const gl = canvas.getContext("webgl2",{antialias:true,alpha:true});
   if (!gl) throw new Error("Sin WebGL");

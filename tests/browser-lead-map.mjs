@@ -81,6 +81,9 @@ async function checkHeart(page, width, trace, clock, reduced) {
   const map = page.locator('#lead-map'), panel = map.locator('#lm-panel');
   assert.equal(await map.locator('#lm-tab-heart').getAttribute('aria-selected'), 'true');
   assert.equal(await panel.getAttribute('aria-labelledby'), 'lm-tab-heart');
+  // This suite checks the lightweight native shader. The separate phase
+  // suite exercises the original embedded MQ1995 scene.
+  await panel.locator('[data-layer=native]').click();
   const canvas = panel.locator('canvas.lm-heart[data-ready=true]');
   await canvas.waitFor();
   const play = map.locator('[data-lm-play]'), slider = map.locator('input#lm-time');
@@ -222,7 +225,7 @@ try {
       if (message.type() === 'warning') warnings.push(message.text());
     });
     await installWorkerTap(page);
-    await page.addInitScript(theme => localStorage.setItem('ecglab-theme', theme), width === 390 ? 'dark' : 'light');
+    await page.addInitScript(theme => { if (window === window.top) localStorage.setItem('ecglab-theme', theme); }, width === 390 ? 'dark' : 'light');
     await page.goto(url);
     assert.match(await page.title(), /ECG/i);
     await waitForReply(page, 0);

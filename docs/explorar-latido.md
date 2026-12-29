@@ -1,13 +1,28 @@
 # Explorar el latido
 
-Pulsa **Explorar** en la barra superior de ECG Lab y mantén seleccionado **Caso**. En el caso de ritmo sinusal, toca el pico de R en II y cambia a **Einthoven**. Compara los voltajes de I, II y III en ese instante. Pasa a **Eje QRS** y mueve el cursor unos milisegundos para distinguir el vector instantáneo de la referencia media. En **Precordiales**, compara V1, V3 y V6 sin mover el cursor.
+En **Ritmo sinusal**, pulsa **Explorar**. El cursor empieza en el QRS del modelo. La línea vertical, las doce miniaturas y el control de tiempo señalan la misma muestra. Si el registro es compatible, la vista **Corte** muestra el corazón de referencia de MQ1995 en la fase correspondiente.
 
-## Controles
+## Un recorrido de un minuto
 
-- El botón de reproducción recorre el fragmento una vez. Puedes elegir de ⅛× a 1×, pausar, arrastrar el trazado o usar las flechas en el control de tiempo. El cero corresponde al inicio del QRS del modelo.
-- Los botones de fase llevan a una muestra representativa. La flecha circular junto a la velocidad vuelve al resumen. En los mapas aparece **Ponlo a prueba** cuando hay una pregunta aplicable.
-- Arrastra el corazón para girarlo o enfócalo y usa las flechas. El botón junto al corazón restaura la orientación. Se necesita WebGL 2 para la vista 3D.
-- Con movimiento reducido siguen disponibles el cursor manual y los saltos de fase. Durante una práctica, Explorar se habilita después de responder. Escape cierra la vista.
+1. En **Caso**, elige **V1** y pulsa **Comparar**. La segunda curva corresponde a V6. Identifica el sentido de cada deflexión desde su propia línea de base. Mueve el cursor sobre la banda que señala el QRS. Cambia cualquiera de las derivaciones con los selectores.
+2. Pulsa **Ponlo a prueba**. La pregunta compara los máximos o mínimos de todo el QRS sombreado. Esos extremos pueden darse en instantes distintos. La lectura del cursor, en cambio, corresponde a dos muestras simultáneas. En un registro con artefactos u otra limitación de referencia se omite la pregunta de amplitud.
+3. Desactiva **Comparar** y elige **ST–T**. En **Válvulas**, observa el ciclo mecánico de referencia. La posición de las válvulas no se mide en el ECG. Vuelve a **Corte** y arrastra para girar la anatomía.
+4. En **Einthoven**, compara I, II y III. Pasa a **Eje QRS** y mueve el cursor para distinguir el vector instantáneo de la referencia media. En **Precordiales**, alterna V1, V3 y V6. Una miniatura ajena al mapa seleccionado vuelve a **Corazón**.
+
+## Controles y acceso directo
+
+- La reproducción recorre el fragmento una vez. Puedes elegir de ⅛× a 1×, pausar, arrastrar el trazado o usar las flechas en el control de tiempo. El cero corresponde al inicio del QRS del modelo. Los botones de fase llevan a muestras representativas, sin identificar por sí mismos picos de ondas. La flecha circular vuelve al resumen y a los ejercicios de cada mapa.
+- Pulsa una derivación del papel para abrir la lupa. Su brújula abre el explorador en esa derivación. Cuando el cursor de la lupa es visible, se busca su instante en un latido apto. Si queda fuera del fragmento, se indica. Los límites automáticos de la lupa y los eventos del modelo tienen procedencias distintas.
+- Desde **Qué observar**, selecciona la progresión de R precordial y pulsa **Explorar** para ver V1 junto a V6. Si eliges el hallazgo de P en II y aVR se abre el tramo previo al QRS.
+- Para abrir la vista al entrar usa la ruta `/?explorar=II` o `/?explorar=V1&comparar=V6`. Los parámetros solo eligen la vista inicial y aceptan derivaciones convencionales. No cambian el caso, la adquisición ni la señal. Sin parámetros, el inicio sigue siendo el papel.
+- La escena requiere WebGL 2. Durante la carga se puede usar la superficie de ECG Lab. El icono de trazado junto a **Válvulas** permite conservar ese esquema ligero. En el corte de MQ1995 usa Q y E para girar y el botón de centrado para restaurar la orientación. En el esquema se gira con las flechas. Si falla WebGL se conservan el ECG, las preguntas y los mapas.
+- Con movimiento reducido siguen disponibles el cursor manual y los saltos de fase. Durante una práctica, Explorar se habilita después de responder. Escape desde el atlas vuelve al caso y desde el caso cierra la vista.
+
+## Qué se enlaza
+
+El [reloj por fases](latido-en-fase.md) vincula el inicio de P, el inicio del QRS, el punto J y el final de T del modelo con cuatro marcas de un ciclo normal de MQ1995. Entre ellas interpola el tiempo de la referencia. Admite el ejemplo sinusal limpio y variaciones aisladas de frecuencia solo si el latido es completo, está separado de sus vecinos y cumple los demás controles documentados. No se infieren ápices, movimiento valvular, contracción regional, vectores ni una reconstrucción anatómica del caso. El [visor de referencia](escena-mq.md) oculta su propio trazado y su vector independiente en esta vista.
+
+La [comparación](comparar-derivaciones.md) y [las doce vistas](lectura-simultanea.md) funcionan también sin esa vinculación. En otras patologías se usa el esquema de activación global cuando el caso ofrece un ciclo interpretable. **Atlas 3D** sigue disponible como colección independiente de ejemplos.
 
 ## Qué se observa en Caso
 
@@ -36,7 +51,7 @@ Las señales, la frecuencia, el eje y el reloj de ambos motores son independient
 
 Los mapas de **Caso** son propios de ECG Lab. El visor de **Atlas 3D** se distribuye en `public/atlas/` bajo [GPL v3 o posterior](../public/atlas/LICENSE). Se basa en la revisión `bca068e3e2a57efc203949aa3c9dc2d6be8812a7` de MQ1995. Los [avisos](../public/atlas/NOTICE.md) identifican las adaptaciones y los créditos de los datos. **Fuentes · GPLv3+** descarga el ZIP reproducible con el código original, la interfaz adaptada y la herramienta de construcción.
 
-El visor se sirve desde este proyecto dentro de un marco aislado con scripts. Solo se solicita al abrir el atlas. El fragmento de URL contiene el idioma, tema, ejemplo docente, derivación, perspectiva, modo de visualización y, para el ejemplo normal, el instante inicial del atlas. El visor no recibe muestras, mediciones ni el nombre del caso. Sus mensajes al contenedor solo indican que está listo, que falló la carga o que se solicita volver.
+El visor se sirve desde este proyecto dentro de un marco aislado con scripts. Se solicita al explorar un caso compatible o al abrir el atlas. El fragmento de URL contiene el idioma, tema, ejemplo docente, derivación, perspectiva, modo de visualización y, para el ejemplo normal, el instante inicial del atlas. El modo de escena se identifica con `escena=caso` y solo recibe el instante interpolado en el reloj de referencia, una derivación y una vista anatómica. El visor no recibe muestras, mediciones ni el nombre del caso. Sus mensajes al contenedor solo indican que está listo, que falló la carga o que se solicita volver o cerrar.
 
 La compilación habitual incluye el visor verificado. Si modificas su interfaz, reconstruye las fuentes antes del build con Python 3.9 o posterior.
 
@@ -53,5 +68,6 @@ Desde otra terminal se pueden comprobar ambos modos y guardar capturas en carpet
 ```sh
 npx playwright install chromium --only-shell
 node tests/browser-lead-map.mjs ../ECG-QA/mapa
+node tests/browser-lead-phase.mjs ../ECG-QA/latido
 node tests/browser-mq-atlas.mjs ../ECG-QA/atlas
 ```

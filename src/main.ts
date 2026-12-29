@@ -24,7 +24,7 @@ import { concealMetricCards, modelMetricCards } from "./ui/metric-cards";
 import { defaultZoomLead, mountStZoom, stZoomHtml } from "./ui/st-zoom";
 import { mountStDistribution, stDistributionHtml } from "./ui/st-distribution";
 import { visiblePaperLeads, capturePaperAnchor, restorePaperAnchor, type PaperAnchor } from "./render/paper-viewport";
-import type { Lead } from "./engine/types";
+import { LEADS, type Lead } from "./engine/types";
 import { openDialog, closeDialog, requestDialog } from "./ui/dialog";
 import { exportDialogHtml } from "./ui/export-dialog";
 import { handleExportAction } from "./ui/export-actions";
@@ -451,6 +451,10 @@ function syncTraceTools() {
   caliperEditor.update({active:measuring, layout, caliper, view:c.view, fs:session.signal?.fs ?? 500});
 }
 /** Both normal generation and a validated alternative publish the same worker bytes. */
+// Direct teaching links choose a reading view once, without editing the
+// physiological case or the encoded case hash.
+const entryQuery = new URLSearchParams(location.search);
+let firstReading = !initialError && entryQuery.has("explorar");
 function publishSignal(next: Signal, measured: Measurement, requestId: number, candidate?: ECGCase) {
     if (!candidate && !session.isCurrentRequest(requestId)) return;
     const audited = auditMeasurement(next, measured);
@@ -483,6 +487,12 @@ function publishSignal(next: Signal, measured: Measurement, requestId: number, c
       syncTraceOverflow();
     }
     pendingPaperAnchor = null;
+    if (firstReading) {
+      firstReading = false;
+      const lead = LEADS.find(key=>key===entryQuery.get("explorar"));
+      const pair = LEADS.find(key=>key===entryQuery.get("comparar"));
+      if (lead && !$<HTMLDialogElement>("#dialog").open) exploreBeat({lead,pair});
+    }
 }
 const controller = new SignalController(
   (next, measured, requestId) => {
@@ -660,6 +670,10 @@ function syncReadingAids() {
   document.querySelectorAll<HTMLButtonElement>("[data-finding]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.finding === activeFinding)));
   return boxes;
 }
+function exploreBeat(entry: Parameters<typeof openLeadMap>[5] = {}) {
+  if (!session.canExport || !session.signal || (quiz && !quiz.answer)) return;
+  openLeadMap(c, session.signal, session.measurement, session.selectedBeat, $("#case-title").textContent ?? "", entry);
+}
 function openLeadDetail(segment: number, time?: number, opener?: HTMLElement) {
   if (!layout || !session.signal || !session.canExport || c.view.mode !== "paper" || session.caliperOn || (quiz && !quiz.answer)) return;
   const seg = layout.segments[segment]; if (!seg) return;
@@ -667,6 +681,26 @@ function openLeadDetail(segment: number, time?: number, opener?: HTMLElement) {
   openDialog(`Explorar ${seg.polarity < 0 ? "−" : ""}${seg.lead}`, '<div id="lead-explorer"></div>');
   dialog.classList.add("lead-dialog"); dialog.setAttribute("aria-label", "Explorar una derivación"); dialog.setAttribute("closedby", "any");
   const disposeExplorer = mountLeadExplorer($("#lead-explorer"), session.signal, c, seg, time, session.measurement, {mode:leadMarkMode,onChange:mode=>{leadMarkMode=mode;}});
+  // Move from the paper magnifier to the same lead and, when the magnifier
+  // cursor is visible, the same acquired sample. Dispose the magnifier first.
+  const lens = $("#lead-explorer");
+  const tools = dialog.querySelector(".lead-lens-controls");
+  let handoff: {lead: Lead; time?: number} | undefined;
+  if (tools) {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "lm-from-paper";
+    link.setAttribute("aria-label","Explorar esta derivación en el corazón");
+    link.title = "Explorar esta derivación en el corazón";
+    link.innerHTML = `${icon("compass")}<span>Explorar</span>`;
+    link.onclick = () => {
+      const instant = lens.querySelector('.lens-playback-cursor[visibility="visible"]')
+        ? Number(lens.dataset.playheadTime) : undefined;
+      handoff = {lead:lens.dataset.lead as Lead, time:instant};
+      dialog.close();
+    };
+    tools.append(link);
+  }
   const fallbackDismiss = (e: MouseEvent) => {
     if (e.target !== dialog) return;
     const r = dialog.getBoundingClientRect();
@@ -678,6 +712,7 @@ function openLeadDetail(segment: number, time?: number, opener?: HTMLElement) {
     dialog.classList.remove("lead-dialog"); dialog.removeAttribute("aria-label"); dialog.removeAttribute("closedby");
     dialog.removeEventListener("click", fallbackDismiss);
     if (returnTo.isConnected) returnTo.focus({preventScroll:true});
+    if (handoff && !dialog.open) exploreBeat(handoff);
   }, {once:true});
   $("#dialog-content [data-action=close-dialog]").focus();
 }
@@ -1037,9 +1072,14 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
     $("[data-action=catalog-index]").focus({preventScroll:true});
   },
   "lead-map": () => {
-    if (!session.canExport || !session.signal || (quiz && !quiz.answer)) return;
-    const title = $("#case-title").textContent ?? "";
-    openLeadMap(c, session.signal, session.measurement, session.selectedBeat, title);
+    const target = activeFinding && findingTarget(activeFinding);
+    if (!target || target.premature) return exploreBeat();
+    const [lead] = target.leads;
+    const pair = target.leads.length === 2 ? target.leads[1] :
+      lead === "V1" && target.leads.includes("V6") ? "V6" : undefined;
+    const focus = target.focus === "st" ? "j" : target.focus === "repolarization" ? "after" :
+      activeFinding === "P positiva en II, negativa en aVR" ? "before" : undefined;
+    exploreBeat({lead,pair,focus});
   },
   compare: () => openComparison(),
   "clear-search": () => {

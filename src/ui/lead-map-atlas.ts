@@ -1,4 +1,5 @@
 import { LEADS, type ECGCase, type Lead } from "../engine/types";
+import { webglAvailable } from "./lead-map-heart";
 import { caseContext } from "../presets/case-context";
 import type { MapView } from "./lead-map-lesson";
 
@@ -16,12 +17,15 @@ const examples = new Map([
 
 type View = MapView | "heart";
 const perspectives: Record<MapView, string> = { triangle: "triangolo", axis: "cerchio", chest: "sezione" };
+export function atlasLead(lead: Lead) {
+  return lead === "I" ? "D1" : lead === "II" ? "D2" : lead === "III" ? "D3" : LEADS.includes(lead) ? lead : "D2";
+}
 export function atlasExample(c: ECGCase, lead: Lead, dark: boolean, view: View = "heart") {
   const preset = c.artifacts.reversed ? undefined : caseContext(c).preset;
   const rhythm = preset && examples.get(preset.id);
   const fragment = new URLSearchParams({
     lang: "es", ritmo: rhythm ?? "normale",
-    der: lead === "I" ? "D1" : lead === "II" ? "D2" : lead === "III" ? "D3" : LEADS.includes(lead) ? lead : "D2",
+    der: atlasLead(lead),
     aspetto: view === "triangle" || view === "axis" ? "intero" : "spaccato",
     tema: dark ? "scuro" : "chiaro",
   });
@@ -39,7 +43,7 @@ export const sourceToggle = `<div class="lm-switch" role="group" aria-label="Ori
 
 /** Keep the case DOM intact while the teaching example is open. The sandbox
  * has no access to the parent document, storage, popups or top navigation. */
-export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {lead: Lead; view: View}) {
+export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {lead: Lead; view: View}, onReturn: () => void) {
   const dialog = map.closest("dialog")!;
   const host = document.createElement("section");
   host.hidden = true;
@@ -47,7 +51,7 @@ export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {le
   host.setAttribute("aria-label", "Atlas 3D de MQ1995");
   map.append(host);
   const controls = dialog.querySelectorAll<HTMLButtonElement>("[data-lm-source]");
-  const layers = dialog.querySelectorAll<HTMLElement>(".lm-case,.lm-tabs,#lm-panel,#lm-live");
+  const layers = dialog.querySelectorAll<HTMLElement>(".lm-case,.lm-tabs,#lm-panel,.lm-reel,#lm-live");
   const abort = new AbortController();
   const events = { signal: abort.signal };
   let frame: HTMLIFrameElement | undefined;
@@ -84,6 +88,7 @@ export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {le
       <a href="./atlas/source.zip" download="MQ1995-visor-fuentes.zip" aria-label="Descargar código fuente, licencia y créditos del visor de MQ1995">Fuentes · GPLv3+</a>
     </footer>`;
     frame = host.querySelector("iframe")!;
+    if (!webglAvailable(map)) return fail();
     frame.src = url;
     timer = window.setTimeout(fail, 120000);
   }
@@ -94,7 +99,7 @@ export function mountStudyAtlas(map: HTMLElement, c: ECGCase, onEnter: () => {le
     layers.forEach(layer => layer.hidden = atlas);
     host.hidden = !atlas;
     if (atlas) load();
-    else removeViewer();
+    else { removeViewer(); onReturn(); }
     dialog.scrollTop = 0;
   }
   controls.forEach(button => button.addEventListener("click", () => change(button.dataset.lmSource === "atlas"), events));
