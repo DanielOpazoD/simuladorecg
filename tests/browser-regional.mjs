@@ -31,8 +31,8 @@ async function open(browser,route,reduce=false) {
   await p.waitForSelector("#lm-time");
   return p;
 }
-const mode=p=>p.locator("[data-wm-mode][aria-pressed=true]").getAttribute("data-wm-mode");
-const click=(p,key)=>p.locator("[data-wm-mode="+key+"]").click();
+const mode=p=>p.locator("[data-wm-mode]").inputValue();
+const click=(p,key)=>p.selectOption("[data-wm-mode]",key);
 const state=p=>p.evaluate(()=>{
   const wave=document.querySelector(".lm-wave"), graph=document.querySelector(".wm-chart");
   const cursor=wave.querySelector(".lm-cursor"), dot=document.querySelector(".wm-point").getBoundingClientRect();

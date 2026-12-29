@@ -63,13 +63,39 @@ try {
   assert.equal(await workerReplies(page), initial);
   for (const width of [320,390,768,820,1024,1280]) {
     await size(width); await fits();
+    if (width === 320) {
+      await act("paper");
+      assert(await el(".view-options [data-action=zoom-in]").isVisible());
+      await act("zoom-in");
+      assert.equal(await el("[data-action=zoom-reset]").innerText(),"125 %");
+      await act("zoom-reset");
+      await page.keyboard.press("Escape");
+      assert(await el(".paper-menu .view-options").isHidden());
+    }
     if (width === 390) {
+      assert(await el(".trace-tools > .paper-zoom-controls").isVisible());
       await act("catalog");
       await el("#case-search").fill("anterior");
       await el("[data-preset=anterior]").first().click();
       await ready();
+      const requests = await workerReplies(page);
+      assert.match(await el("#trace-calibration").innerText(),/Secuencial · 25 mm\/s · 10 mm\/mV/);
+      assert.equal(await el("[data-action=compare]").innerText(),"Comparar casos");
+      assert.match(await el("#meaning").innerText(),/V2–V4/);
+      assert.match(await el("#reading-source").textContent(),/STAFF III/);
+      assert(await el("#reading-source").isHidden());
+      await el("#case-prompt").focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await el("#lm-heart-lead").inputValue(),"V3");
+      assert.equal(await el("#lm-peer").inputValue(),"III");
+      await fits();
+      await page.keyboard.press("Escape");
+      await el("#dialog").waitFor({state:"hidden"});
+      assert(await el("#case-prompt").evaluate(e=>e===document.activeElement));
+      assert.equal(await workerReplies(page),requests);
       await act("jump-lead");
       assert.match(await el(":focus").getAttribute("aria-label"), /V3/);
+      await el("[data-action=jump-lead]").filter({hasText:/^Ir a III$/}).waitFor();
       await screenshot("móvil");
       await act("sheet-start");
       assert.equal(await el("#canvas-wrap").evaluate(e=>e.scrollLeft),0);
@@ -94,6 +120,13 @@ try {
     const a11y = await page.locator("body").ariaSnapshot();
     assert.doesNotMatch(a11y,/Biblioteca de patrones|Ramas y fascículos|Marcapasos|Isquemia y ST|Buscar caso|Eje objetivo|Qué comprobar|Eje QRS|Valores del modelo/);
     assert.match(a11y,/Interpreta este ECG/);
+    const shortcut = el("[data-action=answer-jump]");
+    if (await el(".quiz-choices").evaluate(e=>e.getBoundingClientRect().bottom > innerHeight+2)) {
+      await shortcut.waitFor();
+      await shortcut.click();
+      assert(await el(".quiz-choices button").first().evaluate(e=>e===document.activeElement));
+      await shortcut.waitFor({state:"hidden"});
+    }
     await el(".quiz-hint summary").click();
     assert(await el(".quiz-hint p").first().isVisible());
     if (i === 0 || id === "vvi" || id === "vt") await screenshot("práctica-"+id);
@@ -122,11 +155,12 @@ try {
     assert.equal(await el(".lesson-echo").count(),0);
     await act("wall-echo");
     assert.equal(await el("#lm-heart-lead").inputValue(),lead);
-    assert(await el(`[data-eco-plane=${plane}][aria-pressed=true]`).isVisible());
+    assert(await el("[data-eco-plane]").isVisible());
+    assert.equal(await el("[data-eco-plane]").inputValue(),plane);
     await fits();
     if (id==="anterior") {
       const time = await el("#lm-time").inputValue();
-      await el("[data-eco-plane=PSAX]").click();
+      await el("[data-eco-plane]").selectOption("PSAX");
       await el("[data-eco-offset]").press("ArrowRight");
       assert.match(await el(".eco-position").textContent(),/mm/);
       assert.equal(await el("#lm-time").inputValue(),time);

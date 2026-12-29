@@ -29,7 +29,7 @@ describe("practice panel presentation", () => {
     const state = createPractice([0, 0]);
     state.answer = answer;
     const html = practicePanelHtml(state, true, feedback);
-    expect(html).toContain(answer === "sinus" ? "Coincide con el caso configurado" : "Compara los rasgos del ejercicio");
+    expect(html).toContain(answer === "sinus" ? "Respuesta correcta" : "Revisa tu respuesta");
     expect(html.match(/ disabled /g)).toHaveLength(4);
     expect(html.match(/class="correct"/g)).toHaveLength(1);
     expect(html.match(/class="incorrect"/g)?.length ?? 0).toBe(answer === "sinus" ? 0 : 1);

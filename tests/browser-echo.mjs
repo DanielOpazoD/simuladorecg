@@ -17,8 +17,8 @@ const scan="canvas.eco-scan";
 const modes=["normal","hypo","akinetic","dyskinetic"];
 const shot=(p,name)=>p.screenshot({path:resolve(out,name+".png")});
 const view=(p,key)=>p.click("[data-lm-view="+key+"]");
-const mode=(p,key)=>p.click("[data-wm-mode="+key+"]");
-const plane=(p,key)=>p.click("[data-eco-plane="+key+"]");
+const mode=(p,key)=>p.selectOption("[data-wm-mode]",key);
+const plane=(p,key)=>p.selectOption("[data-eco-plane]",key);
 const jump=(p,key)=>p.click("[data-wm-jump="+key+"]");
 
 async function open(browser,query,reduced=false,truncated=false) {
@@ -52,8 +52,8 @@ async function check(p,expected={}) {
       visible:c.getBoundingClientRect().width>0,tab:get("[data-lm-view][aria-selected=true]").dataset.lmView,
       i,at:offset+i,fs,slider:+get("#lm-time").value,graph:+get(".wm-chart").dataset.index,
       index:+data.index,squeeze:+data.squeeze,plane:data.plane,motion:data.motion,target:data.target,
-      selected:get("[data-eco-plane][aria-pressed=true]").dataset.ecoPlane,
-      mode:get("[data-wm-mode][aria-pressed=true]").dataset.wmMode,
+      selected:get("[data-eco-plane]").value,
+      mode:get("[data-wm-mode]").value,
       guides:get("[data-eco-guides]").getAttribute("aria-pressed"),
       paths:[...wave.querySelectorAll(".lm-signal")].map(n=>n.getAttribute("d")),
     };
@@ -214,7 +214,7 @@ async function fallback(browser) {
       result.outside=await compare(page,outside,onset,false);
       await page.click("[data-eco-return]");
       await check(page,{plane:"A4C",target:"true",at:full.at,paths:full.paths,guides:"false"});
-      assert(await page.locator("[data-eco-plane=A4C]").evaluate(b=>b===document.activeElement));
+      assert(await page.locator("[data-eco-plane]").evaluate(b=>b.value==="A4C" && b===document.activeElement));
       result.inside=await compare(page,full,onset,true);
       await plane(page,"PSAX");
       const rv=await check(page,{plane:"PSAX",target:"true",at:full.at,paths:full.paths});

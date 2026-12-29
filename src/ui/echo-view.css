@@ -16,13 +16,7 @@ dialog:has(#lead-map[data-eco]) {
 #lead-map[data-eco] .lm-legend { grid-area:legend; }
 #lead-map[data-eco] .co-key button { font-size:.9rem; }
 #lead-map[data-eco] .lm-layers button { padding-inline:3px; font-size:.83rem; }
-.eco-planes { grid-area:planes; display:flex; min-width:0; padding-block:4px 6px; gap:3px; }
-.eco-planes button {
-  flex:1; min-width:0; border-radius:8px; color:var(--muted);
-  background:none; font-weight:600; font-size:.92rem; min-height:38px; padding-inline:2px;
-}
-.eco-planes button:hover { background:var(--soft); color:var(--accent); }
-.eco-planes button[aria-pressed=true] { background:var(--lm-mint); color:var(--accent); }
+.eco-planes { grid-area:planes; align-self:center; }
 .eco-field {
   grid-area:field; align-self:stretch; display:grid; place-items:center; position:relative;
   background:#050a0e; min-width:0; border-radius:12px; overflow:hidden;
@@ -86,7 +80,6 @@ dialog:has(#lead-map[data-eco]) {
   #lead-map[data-eco] .lm-layers button[data-layer=native] { flex:0 1 30px; }
   #lead-map[data-eco] .lm-reading { padding-left:10px; }
   #lead-map[data-eco] .lm-select-row label { font-size:1.08rem; }
-  .eco-planes { padding-block:0; }
   .eco-key { font-size:.73rem; }
   #lead-map[data-eco][data-coronary] .lm-heart[hidden] ~ .co-distribution:not(:empty) { display:none; }
 }
@@ -112,11 +105,9 @@ dialog:has(#lead-map[data-eco]) {
   .eco-id { font-size:.63rem; left:7px; top:7px; }
   .eco-id b { font-size:.76rem; }
   [data-eco-guides] { padding:0; top:0; right:0; }
-  .eco-planes { padding:0; gap:2px; }
-  .eco-planes button { font-size:.83rem; min-height:35px; }
 }
 @media(forced-colors:active) {
-  .eco-planes [aria-pressed=true],[data-eco-guides][aria-pressed=true] { outline:2px solid Highlight; }
+  [data-eco-guides][aria-pressed=true] { outline:2px solid Highlight; }
 }
 .eco-id { pointer-events:none; }
 .eco-drag,.eco-draggable { touch-action:none; cursor:ew-resize; user-select:none; }

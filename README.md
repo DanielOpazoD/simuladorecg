@@ -1,12 +1,12 @@
-# ECG Lab — v1.14.0
+# ECG Lab — v1.15.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
 
 ## Leer, Explorar y Practicar
 
-- **Leer** abre el papel del caso. Usa **Medir** para ver intervalos, utilizar calibres o localizar el punto J. Pulsa una cifra de la cabecera para contrastar el modelo con la estimación. **Ajustar** abre los parámetros editables.
-- **Explorar** conserva el caso. En un ejemplo focal, **Ver V3 en corazón y eco** u otra derivación compatible lleva directamente al plano correspondiente. **Otros mapas** reúne Einthoven, eje y precordiales. **Opciones** permite acceder a capas, velocidades y fases adicionales cuando están disponibles.
-- **Practicar** oculta la familia y las referencias durante el intento. Al responder puedes volver al trazado, explorar el caso o continuar con otro. **Leer** mantiene el ECG actual al salir.
+- **Leer** abre el papel del caso. En un ejemplo coronario compatible, pulsa **Ver V3 y III juntas** o el par indicado para comparar el mismo instante. **Comparar casos** abre dos registros independientes. Usa **Medir** para ver intervalos, utilizar calibres o localizar el punto J. Pulsa una cifra de la cabecera para contrastar el modelo con la estimación. **Ajustar** abre los parámetros editables.
+- **Explorar** conserva el caso. En un ejemplo focal, **Ver V3 en corazón y eco** u otra derivación compatible lleva al plano correspondiente. **Plano** y **Movimiento** permiten cambiar el corte y el patrón de contracción sin reiniciar el latido. **Otros mapas** reúne Einthoven, eje y precordiales. **Opciones** permite acceder a capas, velocidades y fases adicionales cuando están disponibles.
+- **Practicar** oculta la familia y las referencias durante el intento. Comparte grupos de alternativas entre casos y cambia el grupo al repetir un patrón. **Responder ↓** aparece cuando las opciones quedan por debajo de la pantalla. Al responder puedes volver al trazado, explorar el caso o continuar con otro. **Leer** mantiene el ECG actual al salir.
 - El menú **Más opciones** reúne guardado, exportación, tema e información con fuentes. La [guía de uso y verificación](docs/leer-explorar-practicar.md) describe el alcance.
 
 ## Plano de corte móvil

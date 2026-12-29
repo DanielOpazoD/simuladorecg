@@ -52,6 +52,7 @@ import { CaliperEditor } from "./ui/caliper-editor";
 import { initialCaliper, placeCaliper, moveCaliper, segmentIndexAt, sheetPoint } from "./render/caliper-geometry";
 import { practiceFeedback, type PracticeId } from "./ui/practice-feedback";
 import { createPractice, answerPractice, type PracticeState } from "./ui/practice-session";
+import { nextPaperLead, paperTiming, readingMeaning } from "./ui/reading-guide";
 import { practicePanelHtml, practiceLead } from "./ui/practice-panel";
 import { changeCase, isCaseControlKey, controlValue, keepsPractice, withInterfaceView } from "./ui/case-state";
 import { representativeBeat } from "./ui/beat-selection";
@@ -158,23 +159,28 @@ root.innerHTML = `<header class="topbar"><a class="brand" href="#" aria-label="E
  </details></header>
  <div class="app-layout"><aside class="sidebar" id="catalog"><div class="sidebar-head"><h2 class="sr-only">Biblioteca de patrones</h2><button class="text-button" data-action="catalog-index" aria-controls="catalog-families">Casos</button><span id="catalog-family-title"></span>${btn("close-catalog", "Cerrar", "close", "mobile-cases icon-button")}</div><label class="search-box">${icon("search")}<input id="case-search" type="search" placeholder="Buscar ECG…" aria-label="Buscar caso"/></label><nav id="catalog-families" class="catalog-families" aria-label="Familias de ECG"></nav><div class="catalog-result-bar"><span id="catalog-count" role="status" aria-live="polite"></span><button type="button" class="catalog-clear" data-action="clear-search" hidden>Limpiar filtros</button></div><div id="case-list" class="case-list"></div></aside>
  <main class="workspace"><section class="case-heading"><div><div class="case-category sr-only" id="case-category">RITMOS</div><div class="case-title-row">${btn("catalog","Casos","menu","mobile-cases")}<h1 id="case-title" tabindex="-1">Ritmo sinusal</h1><button type="button" class="btn icon-button case-reset" data-action="reset" aria-label="Reiniciar ECG" title="Reiniciar ECG">${icon("reset")}</button></div><p id="case-variant-title" class="case-variant-title" hidden></p></div></section>
- <div class="case-summary-row"><p id="case-prompt" hidden></p><section id="diagnosis-navigation" class="diagnosis-navigation" aria-label="Variantes del patrón" hidden></section>
+ <div class="case-summary-row"><div class="lead-actions"><button type="button" id="case-prompt" data-action="compare-leads" aria-haspopup="dialog" hidden>${icon("compareLeads")}<span></span>${icon("chevron")}</button>
+   <div class="paper-jump" hidden><button type="button" data-action="jump-lead"></button>
+    <button type="button" data-action="sheet-start" aria-label="Inicio de la hoja" title="Inicio de la hoja">
+      <svg viewBox="0 0 24 24" fill="none" width="18" height="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v14M20 12H9m5-5-5 5 5 5"/></svg>
+    </button></div></div>
+   <section id="diagnosis-navigation" class="diagnosis-navigation" aria-label="Variantes del patrón" hidden></section>
  <div class="heading-tools"><span class="model-label">Modelo</span><section id="metrics" class="metrics" aria-label="Valores del modelo que generó el ECG"><div class="loading-metrics">Generando señal…</div></section></div></div><div class="ecg-workbench"><div id="diagnosis-content">
  <section class="trace-panel" aria-label="Trazado electrocardiográfico"><div class="trace-toolbar"><div class="trace-tools">
    <details class="study-menu measurements">
      <summary class="btn" title="Medir">${icon("ruler")}<span>Medir</span>${icon("chevron")}</summary>
      <div>${btn("automatic", "Ver intervalos", "intervals")}${btn("caliper", "Medir a mano", "ruler")}${btn("lens-st", "Punto J y ST", "jpoint")}</div>
    </details>
-   ${btn("compare", "Comparar", "strip")}<button type="button" class="btn" data-action="adjust" aria-expanded="false" aria-controls="quick-adjust">${icon("settings")}<span>Ajustar</span></button>${btn("pause", "Congelar", "pause")}<details class="paper-menu"><summary class="btn" data-action="paper" aria-label="Vista" title="Vista">${icon("grid")}<span>Vista</span>${icon("chevron")}</summary><div class="view-options"><div class="view-tabs" role="tablist" aria-label="Vista del ECG"><button role="tab" data-mode="paper" aria-selected="true">${icon("grid")}12 derivaciones</button><button role="tab" data-mode="monitor" aria-selected="false">${icon("monitor")}Monitor</button></div><div class="scale-toolbar" id="scale-toolbar"></div></div></details><div class="paper-zoom-controls" role="group" aria-label="Zoom del ECG"><button type="button" class="btn" data-action="zoom-out" aria-label="Reducir zoom" title="Reducir zoom">−</button><button type="button" class="btn zoom-value" data-action="zoom-reset" title="Restablecer al 100 %">100 %</button><button type="button" class="btn" data-action="zoom-in" aria-label="Ampliar zoom" title="Ampliar zoom">+</button></div></div></div>
+   ${btn("compare", "Comparar casos", "strip")}<button type="button" class="btn" data-action="adjust" aria-expanded="false" aria-controls="quick-adjust">${icon("settings")}<span>Ajustar</span></button>${btn("pause", "Congelar", "pause")}<details class="paper-menu"><summary class="btn" data-action="paper" aria-label="Vista" title="Vista">${icon("grid")}<span>Vista</span>${icon("chevron")}</summary><div class="view-options"><div class="view-tabs" role="tablist" aria-label="Vista del ECG"><button role="tab" data-mode="paper" aria-selected="true">${icon("grid")}12 derivaciones</button><button role="tab" data-mode="monitor" aria-selected="false">${icon("monitor")}Monitor</button></div><div class="scale-toolbar" id="scale-toolbar"></div></div></details><button type="button" class="btn" data-action="answer-jump" aria-controls="quiz-panel" hidden>Responder ↓</button><div class="paper-zoom-controls" role="group" aria-label="Zoom del ECG"><button type="button" class="btn" data-action="zoom-out" aria-label="Reducir zoom" title="Reducir zoom">−</button><button type="button" class="btn zoom-value" data-action="zoom-reset" title="Restablecer al 100 %">100 %</button><button type="button" class="btn" data-action="zoom-in" aria-label="Ampliar zoom" title="Ampliar zoom">+</button></div></div></div>
  <div class="monitor-vitals" id="monitor-vitals" hidden><div><span>FRECUENCIA VENTRICULAR</span><strong id="monitor-rate">72</strong><small id="monitor-rate-note">No estimable</small></div><div class="monitor-controls">${btn("sound", "Sonido", "volume")}<span id="monitor-state">REPRODUCCIÓN</span></div></div>
- <p class="sr-only" id="trace-context" hidden></p><div class="paper-jump" hidden><button type="button" data-action="jump-lead"></button><button type="button" data-action="sheet-start">Inicio de la hoja</button></div>
+ <p class="sr-only" id="trace-context" hidden></p>
  <div class="canvas-scroll" id="canvas-wrap"><canvas id="ecg" tabindex="0" aria-describedby="trace-context trace-keyboard-help" role="img" aria-label="ECG sintético de 12 derivaciones"></canvas><div class="signal-loading" id="signal-loading" aria-live="polite">Calculando señal…</div></div><p id="trace-calibration" class="trace-calibration"></p>
  <div id="caliper-editor" class="caliper-editor" hidden></div><div id="measurement-readout" class="caliper-readout" hidden><output id="measurement-values" role="status" aria-live="polite" aria-atomic="true"></output><button type="button" data-action="clear-caliper">Limpiar</button></div><p id="trace-keyboard-help" class="sr-only">Con foco en el trazado: M y P cambian la vista; V y G, la escala; C activa los calibres y espacio congela el monitor. Con calibres, las flechas mueven el extremo seleccionado; Mayús mueve diez pasos. Con zoom, arrastra el papel o usa las flechas para desplazarte; con calibres activos, el arrastre mide. Pulsa ? para abrir la ayuda de atajos.</p></section>
  <div id="quiz-panel" hidden></div></div><aside id="quick-adjust" aria-label="Ajustar ECG" hidden></aside></div>
  <section class="reading-guide" aria-labelledby="finding-title"><div class="guide-main"><h2 id="finding-title">Qué ves</h2><ul id="findings"></ul>
  <h3 id="meaning-title">Qué significa</h3><p id="meaning"></p>
  <section id="reading-details" aria-label="Lectura del ECG"><h3 id="check-title">Qué comprobar</h3><p id="case-subtitle" class="guide-lead"></p><p id="reading-education" class="reading-education" hidden></p><section id="reading-lesson" aria-label="Mecanismo del ECG" hidden></section>
- <details class="reading-more"><summary>Lectura detallada</summary><div class="reading-detail-content"><div id="structured-description"></div><div id="omi-sheet"></div></div></details></section></div></section>
+ <details class="reading-more"><summary>Lectura detallada</summary><div class="reading-detail-content"><p id="reading-source" hidden></p><div id="structured-description"></div><div id="omi-sheet"></div></div></details></section></div></section>
 </main></div>
  <dialog id="dialog"><div id="dialog-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div><input type="file" id="file-input" accept=".json,application/json" hidden/>`;
 
@@ -210,6 +216,21 @@ function currentPreset() {
 /** Browsing a family is independent of the currently displayed ECG. */
 let activeCatalogFamily = "";
 let catalogIndexOpen = false;
+// A narrow toolbar keeps the same zoom controls inside Vista. Move the actual
+// group on resize, retaining the current zoom, focus and keyboard controls.
+const narrowTools = matchMedia("(max-width:23.5rem)");
+function placePaperZoom() {
+  const group = $(".paper-zoom-controls"), menu = $<HTMLDetailsElement>(".paper-menu");
+  const focused = group.querySelector<HTMLElement>(":focus");
+  if (narrowTools.matches) {
+    $(".view-options").append(group);
+    if (focused) menu.open = true;
+  } else $(".trace-tools").append(group);
+  focused?.focus({preventScroll:true});
+}
+placePaperZoom();
+narrowTools.addEventListener("change", placePaperZoom);
+
 // Native disclosures share dismissal and keyboard behavior. Keep Vista open for editing.
 function openMenus() {
   return document.querySelectorAll<HTMLDetailsElement>(".paper-menu[open], .study-menu[open]");
@@ -250,14 +271,14 @@ let description: StructuredDescription | null = null;
 let disposeReadingLesson: (()=>void) | null = null, readingLessonSignal: Signal | null = null;
 let readingLessonKey = "", publishedLessonKey = "";
 const lessonKey = () => JSON.stringify({...c, view:{cabrera:c.view.cabrera}});
-function renderReadingLesson() {
+function renderReadingLesson(map: ReturnType<typeof studyMap>) {
   const host = $("#reading-lesson"), signal = session.signal, key = lessonKey();
   const ready = !!description && session.canExport && signal && key === publishedLessonKey;
   if (ready && signal === readingLessonSignal && key === readingLessonKey) return;
   disposeReadingLesson?.(); disposeReadingLesson = null;
   host.replaceChildren(); host.hidden = true; readingLessonSignal = null; readingLessonKey = "";
   if (!ready || !signal) return;
-  const entry = echoEntry();
+  const entry = echoEntry(map);
   if (entry) {
     host.dataset.kind = "integrated";
     host.hidden = false;
@@ -270,11 +291,13 @@ function renderReadingLesson() {
   }
   readingLessonSignal = signal; readingLessonKey = key;
 }
-function echoEntry() {
+function studyMap() {
   const signal = session.signal;
   if (!session.canExport || !signal || !coronaryPlan(c) || (quiz && !quiz.answer)) return;
   const strip = leadMapData(c, signal, session.measurement, session.selectedBeat).strip;
-  const map = coronaryCase(c, signal, strip);
+  if (!c.artifacts.reversed) return coronaryCase(c, signal, strip);
+}
+function echoEntry(map = studyMap()) {
   if (!map?.initial.motion) return;
   const plane = echoPlane(map.info.wall, "A2C");
   if (plane) return {lead:map.info.pair[0], echo:plane.preferred, example:map.initial.motion};
@@ -290,6 +313,14 @@ function renderDescription() {
   // the rows the explanation covered then stay in the table with their caution.
   const feedback = !concealed && description && session.canExport && session.signal ? adjustmentText : null;
   $("#structured-description").innerHTML = description && session.signal ? briefReadingHtml(description, feedback ? [] : detail?.coversRows ?? []) : "";
+  const prompt = $("#case-prompt"), source = $("#reading-source");
+  const original = !concealed && !c.artifacts.reversed ? preset?.mechanism : undefined;
+  source.textContent = original && original !== $("#meaning").textContent ? original : "";
+  source.hidden = !source.textContent;
+  const map = !quiz && description ? studyMap() : null;
+  const pair = map?.info;
+  prompt.hidden = !pair;
+  $("#case-prompt span").textContent = pair ? `${pair.focus === "t" ? "Onda T" : pair.focus === "qrs" ? "QRS" : "ST"} · Ver ${pair.pair[0]} y ${pair.pair[1]} juntas` : "";
   const education = $("#reading-education");
   const plan = !c.artifacts.reversed && description ? coronaryPlan(c) : null;
   education.textContent = feedback ?? (plan ? plan.context : detail?.text) ?? "";
@@ -301,7 +332,7 @@ function renderDescription() {
   education.hidden = !education.textContent;
   $("#check-title").hidden = education.hidden && $("#case-subtitle").hidden;
   $("#reading-details").hidden = !description;
-  renderReadingLesson();
+  renderReadingLesson(map ?? null);
 }
 function renderInfo() {
   const context = caseContext(c),
@@ -324,10 +355,7 @@ function renderInfo() {
     ? "PRÁCTICA"
     : shownPreset ? familyLabel(catalogGroup(shownPreset)) : "Caso personalizado";
   const plan = !concealed && !c.artifacts.reversed ? coronaryPlan(c) : null;
-  const prompt = $("#case-prompt");
-  prompt.hidden = !plan || grouped || !!quiz;
-  prompt.textContent = plan && !prompt.hidden ? `Compara ${plan.focus === "qrs" ? "el QRS" : plan.focus === "t" ? "la onda T" : "el ST"} en ${plan.pair[0]} y ${plan.pair[1]}.` : "";
-  $("#meaning").textContent = concealed ? "" : reading.subtitle;
+  $("#meaning").textContent = concealed ? "" : readingMeaning(plan ? p?.id : undefined, reading.subtitle);
   $("#meaning-title").hidden = !$("#meaning").textContent;
   $("#case-subtitle").textContent = plan?.teaching ?? "";
   $("#case-subtitle").hidden = !!concealed || !$("#case-subtitle").textContent;
@@ -481,7 +509,7 @@ function syncTraceTools() {
     measuring = ready && !monitorMode && session.caliperOn;
   const calibration = $("#trace-calibration");
   calibration.hidden = !paper;
-  calibration.textContent = `${c.view.speed} mm/s · ${c.view.gain} mm/mV${c.view.chestGain !== c.view.gain ? ` · Precordiales ${c.view.chestGain} mm/mV` : ""}`;
+  calibration.textContent = `${paperTiming(c.view)} · ${c.view.speed} mm/s · ${c.view.gain} mm/mV${c.view.chestGain !== c.view.gain ? ` · Precordiales ${c.view.chestGain} mm/mV` : ""}`;
   const pause = $<HTMLButtonElement>('[data-action="pause"]');
   syncPauseControl(pause, session.paused, monitorMode && ready);
   // Tools that do not apply to this view or case are hidden, not greyed out.
@@ -659,7 +687,7 @@ const syncTraceOverflow = () => {
   const wrap = $("#canvas-wrap");
   const more = wrap.scrollWidth > wrap.clientWidth + 2;
   wrap.toggleAttribute("data-more-right", wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2);
-  const target = studyLead();
+  const target = jumpLead();
   const jump = $(".paper-jump");
   jump.hidden = !target || !layout || c.view.mode !== "paper" || !more;
   if (!jump.hidden) {
@@ -670,7 +698,7 @@ const syncTraceOverflow = () => {
   context.hidden = !layout || c.view.mode === "monitor";
   if (layout && c.view.mode !== "monitor") {
     const leads = visiblePaperLeads(layout, wrap.scrollLeft, wrap.clientWidth).join(", ");
-    const timing = c.view.mode === "paper" ? (c.view.timing === "simultaneous" ? "columnas simultáneas" : "columnas secuenciales") : "tira de ritmo";
+    const timing = paperTiming(c.view);
     context.textContent = `${leads} · ${c.view.speed} mm/s · ${c.view.gain} mm/mV${c.view.chestGain !== c.view.gain ? ` (precordiales ${c.view.chestGain})` : ""} · ${timing}${more ? c.view.mode === "paper" ? " · Desplaza para ver más derivaciones." : " · Desplaza para recorrer el trazado." : ""}`;
   }
 };
@@ -680,8 +708,13 @@ function studyLead() {
   if (plan) return plan.pair[0];
   if (quiz?.answer) return practiceLead(quiz.preset.id as PracticeId);
 }
-function jumpToLead() {
-  const lead = studyLead();
+function jumpLead() {
+  const lead = studyLead(), plan = lead && coronaryPlan(c);
+  if (!plan || !layout) return lead;
+  const wrap = $("#canvas-wrap");
+  return nextPaperLead(layout, plan.pair, wrap.scrollLeft - $("#ecg").offsetLeft, wrap.clientWidth);
+}
+function jumpToLead(lead = studyLead()) {
   if (!lead) return;
   if (c.view.mode !== "paper") {
     c.view.mode = "paper"; caliper = null; pendingPaperAnchor = null;
@@ -1083,20 +1116,34 @@ function exportDialog() {
     exportDialogHtml(c, session.canExport, savedCaseSnapshot, stored.warning),
   );
 }
+// The jump belongs to the toolbar, outside the calibrated paper. Observe the whole
+// group so a second row below the fold also gets a shortcut.
+const answerJump = $<HTMLButtonElement>('[data-action="answer-jump"]');
+const answerObserver = new IntersectionObserver(entries => {
+  const current = entries.at(-1);
+  if (!current?.target.isConnected || !quiz || quiz.answer || !session.canExport) return;
+  answerJump.hidden = current.boundingClientRect.bottom <= (current.rootBounds?.bottom ?? innerHeight) + 1;
+}, {threshold:[0,1]});
 function renderQuiz() {
+  answerObserver.disconnect();
+  answerJump.hidden = true;
   renderMetrics();
   const panel = $("#quiz-panel");
   panel.hidden = !quiz;
   if (!quiz) { panel.replaceChildren(); return; }
   const q = quiz, feedback = q.answer ? practiceFeedback(q.preset.id as PracticeId, c, session.signal, session.measurement) : null;
   panel.innerHTML = practicePanelHtml(q, session.canExport, feedback);
+  if (!q.answer && session.canExport) answerObserver.observe($(".quiz-choices"));
 }
+// Only the previous alternatives for each pattern are retained, for this tab only.
+const lastChoices = new Map<string, string[]>();
 function startQuiz() {
   adjustOpen = false;
   automaticOn = stHighlight = false;
   const rng = new Uint32Array(5);
   crypto.getRandomValues(rng);
-  quiz = createPractice(Array.from(rng));
+  quiz = createPractice(Array.from(rng), lastChoices);
+  lastChoices.set(quiz.preset.id, quiz.choices.map(option=>option.id));
   const choices = quiz.choices;
   for (let i = choices.length - 1; i > 0; --i) {
     const j = rng[i+1] % (i+1);
@@ -1204,6 +1251,12 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
     target.focus({preventScroll:true});
     target.scrollIntoView({block:"nearest"});
   },
+  "answer-jump": () => {
+    const first = document.querySelector<HTMLButtonElement>("#quiz-panel [data-answer]:enabled");
+    if (!first) return;
+    first.focus({preventScroll:true});
+    $(".quiz-choices").scrollIntoView({block:"center", behavior:"instant"});
+  },
   "review-trace": () => {
     if (!quiz?.answer || !session.canExport) return;
     const target = caseReading(c).findings.find(f => findingTarget(f)?.leads.includes(studyLead()!));
@@ -1215,7 +1268,14 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
     jumpToLead();
   },
   "review-map": () => { if (quiz?.answer) exploreBeat(echoEntry() ?? {lead:studyLead()}); },
-  "jump-lead": jumpToLead,
+  "jump-lead": () => jumpToLead(jumpLead()),
+  "compare-leads": () => {
+    if (quiz) return;
+    const map = studyMap();
+    if (!map) return;
+    const [lead, pair] = map.info.pair;
+    exploreBeat({lead, pair});
+  },
   "sheet-start": () => { $("#canvas-wrap").scrollTo(0,0); $("#ecg").focus({preventScroll:true}); },
   "wall-echo": () => { const entry = echoEntry(); if (entry) exploreBeat(entry); },
   "catalog-index": () => {

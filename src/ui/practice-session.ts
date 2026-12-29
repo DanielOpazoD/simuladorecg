@@ -1,5 +1,5 @@
 import { presetById, type Preset } from "../presets/catalog";
-import { practiceQuestion } from "./practice-feedback";
+import { practiceQuestion, type PracticeHistory } from "./practice-feedback";
 
 export interface PracticeState {
   preset: Preset;
@@ -7,8 +7,8 @@ export interface PracticeState {
   answer: string | null;
 }
 
-export function createPractice(random: readonly number[]): PracticeState {
-  const question = practiceQuestion(random);
+export function createPractice(random: readonly number[], history?: PracticeHistory): PracticeState {
+  const question = practiceQuestion(random, history);
   return {
     preset: presetById(question.id)!,
     choices: question.choices.map(id => presetById(id)!),

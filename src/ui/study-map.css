@@ -16,8 +16,18 @@
 #lead-map:not([data-options]) :is(.lm-layers,.lm-phases) { display:none; }
 #lead-map .lm-transport select { max-width:8.6rem; font-size:.815rem; }
 .eco-size { display:none; }
-#lead-map .eco-planes button { font-size:.78rem; line-height:1.15; padding:5px 2px; min-height:44px; }
-.eco-planes small { display:block; font-size:.68rem; font-weight:450; margin-top:3px; }
+#lead-map .study-choice {
+  display:flex; flex-direction:column; min-width:0; border-radius:9px;
+  padding:5px 9px; color:var(--muted); background:var(--soft); cursor:pointer;
+  font-size:.74rem; line-height:1.25;
+}
+#lead-map .study-choice:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+#lead-map .study-choice select {
+  width:100%; min-width:0; min-height:24px; height:auto; border:none; padding:0;
+  color:var(--accent); background:transparent; cursor:pointer; font:inherit; font-size:.9rem; font-weight:600;
+}
+#lead-map .study-choice option { color:var(--ink); background:var(--surface); }
+#lead-map[data-eco] .eco-planes { margin:4px 0 8px; }
 #lead-map .eco-sweep [data-eco-center]:disabled { visibility:hidden; }
 @media(max-width:47rem) {
   .lm-nav { gap:0 4px; }
@@ -26,18 +36,33 @@
   #lead-map .lm-nav .lm-tabs button { padding-inline:6px; min-height:44px; }
   .lm-nav [data-lm-options] { min-width:44px; }
   .lm-nav [data-lm-options] span { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
-  #lead-map[data-eco]:not(:has(.lm-native:not([hidden]) .lm-heart[hidden])) .eco-size { display:flex; justify-content:center; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  #lead-map[data-eco]:is([data-options],[data-size=heart],[data-size=echo]):not(:has(.lm-native:not([hidden]) .lm-heart[hidden])) .eco-size { display:flex; justify-content:center; border-bottom:1px solid var(--line); margin-bottom:6px; }
   .eco-size button { flex:auto; padding:0 5px; font-size:.78rem; min-height:38px; }
   #lead-map[data-eco][data-size=heart]:not(:has(.lm-native:not([hidden]) .lm-heart[hidden])) :is(.eco-field,.eco-key),
   #lead-map[data-eco][data-size=echo] .lm-anatomy { display:none; }
-  #lead-map[data-eco][data-size=echo] .lm-diagram.lm-diagram {
-    --lm-scene-size:clamp(205px,68vw,320px);
-    grid-template-areas:"region region" "field field" "key key" "planes planes" "sweep sweep" "motion motion" "legend legend";
+  /* The two 50% fields share a row while the anatomy retains its 35:65 split. */
+  #lead-map[data-eco] .lm-diagram.lm-diagram {
+    grid-template-columns:minmax(0,35fr) minmax(0,15fr) minmax(0,50fr);
+    grid-template-areas:"region region region" "model field field" "key key key" "planes planes motion" "sweep sweep sweep" "legend legend legend";
   }
-  #lead-map[data-eco][data-size=heart] .lm-diagram.lm-diagram {
-    --lm-scene-size:clamp(205px,68vw,320px);
-    grid-template-areas:"region region" "model model" "planes planes" "sweep sweep" "motion motion" "legend legend";
+  #lead-map[data-eco][data-size=echo] .lm-diagram.lm-diagram,
+  #lead-map[data-eco] .lm-diagram.lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) {
+    --lm-scene-size:clamp(190px,60vw,288px);
+    grid-template-areas:"region region region" "field field field" "key key key" "planes planes motion" "sweep sweep sweep" "legend legend legend" "model model model";
   }
+  #lead-map[data-eco][data-size=heart]:not(:has(.lm-native:not([hidden]) .lm-heart[hidden])) .lm-diagram.lm-diagram {
+    --lm-scene-size:clamp(205px,68vw,320px);
+    grid-template-areas:"region region region" "model model model" "planes planes motion" "sweep sweep sweep" "legend legend legend";
+  }
+  #lead-map[data-eco] .eco-planes { margin:0; align-self:start; }
+  #lead-map[data-eco] .wm-controls { display:block; padding:0; }
+  #lead-map[data-eco] .wm-explanation { margin-top:5px; }
+  #lead-map[data-eco]:not([data-options]) .wm-explanation {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  #lead-map .study-choice select { font-size:.845rem; }
+  #lead-map .wm-key { flex-wrap:wrap; }
+  #lead-map[data-eco] .lm-reading { gap:2px; }
   #lead-map[data-eco][data-options] .lm-layers { display:flex; flex-wrap:wrap; }
   #lead-map .lm-player, #lead-map .rh-controls {
     position:sticky; bottom:0; z-index:2; background:var(--surface);
@@ -49,4 +74,34 @@
 @media(max-width:359px) {
   #lead-map .lm-transport select { max-width:4.4rem; }
   .lm-nav [data-lm-maps] { padding-inline:2px; }
+}
+
+/* In a short portrait viewport reserve the first row for the case views and Close.
+   The full source switch remains in Options and always appears in the atlas. */
+@media (max-width:47rem) and (max-height:799px) {
+  #lead-map[data-eco] {
+    --lm-scene-size:clamp(130px,calc(100dvh - 560px),min(51vw,212px));
+  }
+  #lead-map[data-eco] .eco-key { min-height:24px; }
+  #dialog-content:has(#lead-map[data-eco]:not([data-options]) .lm-nav:not([hidden])) {
+    position:relative;
+    & .dialog-head {
+      position:absolute; right:8px; top:4px; width:44px; min-height:44px;
+      padding:0; margin:0; border:0;
+    }
+    & .dialog-head :is(h2,.lm-switch) { display:none; }
+    & .lm-nav { padding-right:43px; gap:1px; }
+    & .lm-nav .lm-tabs { gap:0; }
+    & .lm-nav [data-lm-maps] { padding-inline:3px; }
+  }
+  #lead-map[data-eco] .wm-chart { height:34px; }
+  #lead-map[data-eco] .wm-key { row-gap:2px; }
+}
+@media (max-width:26rem) {
+  #lead-map .wm-target .wm-name { display:none; }
+}
+@media (max-width:369px) {
+  #lead-map .lm-select-row + [data-lm-compare] svg { display:none; }
+  #lead-map .study-choice { padding-inline:5px; }
+  #lead-map .study-choice select { font-size:.8rem; }
 }

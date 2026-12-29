@@ -25,10 +25,12 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
   let view=initial??example.preferred, guides=true;
   const anchor=root.querySelector(".lm-legend")!;
   anchor.insertAdjacentHTML("beforebegin",`
-    <div class="eco-planes" role="group" aria-label="Plano ecocardiográfico" hidden>
-      ${echoViews.map(v=>`<button type="button" data-eco-plane="${v}" title="${ECHO_VIEWS[v].name}"
-        aria-label="${titles[v]} · ${v} · ${ECHO_VIEWS[v].name}">${titles[v]}<small>${v}</small></button>`).join("")}
-    </div>
+    <label class="eco-planes study-choice" hidden>
+      <span>Plano</span>
+      <select data-eco-plane aria-label="Plano ecocardiográfico">
+        ${echoViews.map(v=>`<option value="${v}" title="${ECHO_VIEWS[v].name}">${titles[v]} · ${v}</option>`).join("")}
+      </select>
+    </label>
     <div class="eco-field" hidden>
       <canvas class="eco-scan" role="img" aria-describedby="eco-status">Eco simulada</canvas>
       <span class="eco-id"><b></b><span>Preparando corte…</span></span>
@@ -55,7 +57,8 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
   };
   const field=find(".eco-field"), planes=find(".eco-planes"), key=find(".eco-key");
   const scan=find<HTMLCanvasElement>(".eco-scan"), show=find<HTMLButtonElement>("[data-eco-guides]");
-  const buttons=planes.querySelectorAll<HTMLButtonElement>("[data-eco-plane]");
+  const planeSelect=find<HTMLSelectElement>("[data-eco-plane]");
+  planeSelect.value=view;
   const link=find<HTMLButtonElement>("[data-eco-return]");
   let plane=echoPlane(wall,view)!;
   let display:ReturnType<typeof echoDisplay>|undefined;
@@ -97,7 +100,7 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
     const keyText=[view,!!offset,mode,guides,visible,!!cloud].join("/");
     if(keyText===description)return;
     description=keyText;
-    for(const button of buttons) button.setAttribute("aria-pressed",String(button.dataset.ecoPlane===view));
+    planeSelect.value=view;
     show.setAttribute("aria-pressed",String(guides));
     key.classList.toggle("eco-marked",visible && guides);
     find(".eco-focus").textContent=!visible?"Fuera de plano":offset
@@ -148,10 +151,10 @@ export function mountEcho(root:HTMLElement, wall:Perfusion["wall"], initial?:Ech
     sync();
     draw();
   }
-  for(const button of buttons) button.onclick=()=>select(button.dataset.ecoPlane as EchoView);
+  planeSelect.onchange=()=>select(planeSelect.value as EchoView);
   link.onclick=()=>{
     select(example.preferred);
-    find(`[data-eco-plane=${view}]`).focus({preventScroll:true});
+    planeSelect.focus({preventScroll:true});
   };
   show.onclick=()=>{guides=!guides;draw();};
   return {

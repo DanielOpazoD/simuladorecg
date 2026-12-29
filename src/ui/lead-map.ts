@@ -71,7 +71,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     `<section id="lead-map"><div class="lm-nav">
       <div class="lm-tabs" role="tablist" id="lm-tabs" aria-label="Vistas del latido">${tabBar}</div>
       <button type="button" data-lm-maps aria-controls="lm-tabs" aria-expanded="false">Otros mapas ${icon("chevron")}</button>
-      <button type="button" data-lm-options aria-expanded="false" aria-controls="lm-panel" title="Capas, fases y velocidades">${icon("settings")}<span>Opciones</span></button>
+      <button type="button" data-lm-options aria-expanded="false" aria-controls="lm-panel" aria-label="Opciones" title="Ampliación, capas, fases y velocidades">${icon("settings")}<span>Opciones</span></button>
     </div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
       <figure class="lm-diagram">
@@ -319,8 +319,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     if (view === "heart") {
       geometry.replaceChildren();
       heartCaption();
-      const compare = data.strip || inRhythm() ? `<button type="button" data-lm-compare aria-label="Comparar derivaciones" title="Comparar derivaciones" aria-pressed="${!!peer}">
-        ${icon("compareLeads")}Comparar</button>` : "";
+      const compare = data.strip || inRhythm() ? `<button type="button" data-lm-compare aria-label="${peer ? "Ver una derivación" : "Comparar derivaciones"}" title="${peer ? "Ver una derivación" : "Comparar derivaciones"}">
+        ${icon("compareLeads")}${peer ? "Una derivación" : "Comparar"}</button>` : "";
       const scale = rhythm && player ? `<div class="rh-toggle" role="group" aria-label="Extensión de la tira">
         <button type="button" data-rh-view="sequence" aria-pressed="${sequence}">Ritmo</button>
         <button type="button" data-rh-view="beat" aria-pressed="${!sequence}" title="Latido representativo del caso">Latido</button>
