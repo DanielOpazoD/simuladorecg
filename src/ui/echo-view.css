@@ -1,0 +1,120 @@
+/* Keep all three moving views within one set of controls. Scope the
+   layout to the comparison tab so the original heart retains its scale. */
+dialog:has(#lead-map[data-eco]) {
+  width:min(83rem,calc(100% - 32px));
+  --lm-scene-size:clamp(248px,min(37dvh,24vw),344px);
+}
+#lead-map[data-eco] #lm-panel { grid-template-columns:60% minmax(0,1fr); }
+#lead-map[data-eco] .lm-diagram {
+  display:grid; grid-template-columns:minmax(0,45fr) minmax(0,55fr);
+  grid-template-areas:"region planes" "model field" "model key" "motion motion" "legend legend";
+  align-content:center; gap:0 14px;
+}
+#lead-map[data-eco] .co-key { grid-area:region; }
+#lead-map[data-eco] .lm-anatomy { grid-area:model; min-width:0; }
+#lead-map[data-eco] .wm-controls { grid-area:motion; }
+#lead-map[data-eco] .lm-legend { grid-area:legend; }
+#lead-map[data-eco] .co-key button { font-size:.9rem; }
+#lead-map[data-eco] .lm-layers button { padding-inline:3px; font-size:.83rem; }
+.eco-planes { grid-area:planes; display:flex; min-width:0; padding-block:4px 6px; gap:3px; }
+.eco-planes button {
+  flex:1; min-width:0; border-radius:8px; color:var(--muted);
+  background:none; font-weight:600; font-size:.92rem; min-height:38px; padding-inline:2px;
+}
+.eco-planes button:hover { background:var(--soft); color:var(--accent); }
+.eco-planes button[aria-pressed=true] { background:var(--lm-mint); color:var(--accent); }
+.eco-field {
+  grid-area:field; align-self:stretch; display:grid; place-items:center; position:relative;
+  background:#050a0e; min-width:0; border-radius:12px; overflow:hidden;
+}
+.eco-scan { display:block; width:100%; height:var(--lm-scene-size); object-fit:contain; }
+.eco-id { position:absolute; left:12px; top:12px; font-size:.74rem; color:#bcc9cf; line-height:1.32; }
+.eco-id b { font-weight:600; color:#ebf0f1; font-size:.94rem; display:block; }
+[data-eco-guides] {
+  display:flex; align-items:center; justify-content:center; gap:5px; position:absolute;
+  top:3px; right:3px; font-weight:550; font-size:.81rem; border-radius:9px;
+  padding:0 9px; min-width:42px; min-height:40px; background:none; color:#c2ccd2;
+}
+[data-eco-guides][aria-pressed=true] { color:#ffcd77; }
+[data-eco-guides]:hover { background:#ffffff17; }
+[data-eco-guides]:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.eco-error { position:absolute; color:white; text-align:center; }
+.eco-key {
+  grid-area:key; min-height:42px; display:flex; align-items:center; justify-content:center;
+  gap:5px 15px; color:var(--ink); font-size:.83rem; font-weight:550;
+}
+.eco-marked .eco-focus::before,.eco-expected::before {
+  display:inline-block; content:""; width:16px; border-top:3px solid var(--co-gold);
+  margin-right:6px; vertical-align:middle;
+}
+.eco-expected::before { border-top:2px dashed var(--muted); }
+.eco-expected { color:var(--muted); white-space:nowrap; font-weight:450; }
+[data-eco-return] {
+  display:inline-flex; align-items:center; gap:4px; min-height:38px; color:var(--accent);
+  font-weight:600; background:none; padding:2px;
+}
+[data-eco-return]:hover { text-decoration:underline; }
+@media(max-width:76rem) {
+  #lead-map[data-eco] .lm-diagram { gap:0 10px; padding-right:10px; }
+  #lead-map[data-eco] .co-key [data-co-layer] { padding-left:14px; }
+  #lead-map[data-eco] .co-key button { font-size:.81rem; padding-right:1px; }
+  #lead-map[data-eco] .co-key button span { font-size:.7rem; }
+  #lead-map[data-eco] .co-key [data-co-layer]::before { left:1px; width:8px; height:8px; }
+  #lead-map[data-eco] .co-key [data-co-reset] { flex-basis:24px; }
+  #lead-map[data-eco] .lm-layers button { font-size:.78rem; }
+  .eco-key { font-size:.78rem; gap:8px; }
+  [data-eco-guides] span { display:none; }
+  .eco-id { left:9px; top:9px; font-size:.69rem; }
+  .eco-id b { font-size:.85rem; }
+}
+@media(min-width:47.01rem) and (max-width:67rem) {
+  #lead-map[data-eco] .lm-diagram {
+    grid-template-columns:minmax(0,41fr) minmax(0,59fr);
+    grid-template-areas:"region region" "model field" "key key" "planes planes" "motion motion" "legend legend";
+    --lm-scene-size:clamp(140px,18vw,200px);
+  }
+  #lead-map[data-eco] #lm-panel { grid-template-columns:55% minmax(0,1fr); }
+  #lead-map[data-eco] .lm-layers { flex-wrap:wrap; }
+  #lead-map[data-eco] .lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) {
+    grid-template-areas:"region region" "field field" "key key" "planes planes" "motion motion" "model model";
+    --lm-scene-size:clamp(200px,31vw,279px);
+  }
+  #lead-map[data-eco] .eco-field { min-height:0; align-self:center; }
+  .eco-scan { height:auto; max-height:var(--lm-scene-size); }
+  .eco-key { flex-wrap:wrap; text-align:center; }
+  #lead-map[data-eco] .lm-layers button { flex:1 1 43%; min-height:33px; }
+  #lead-map[data-eco] .lm-layers button[data-layer=native] { flex:0 1 30px; }
+  #lead-map[data-eco] .lm-reading { padding-left:10px; }
+  #lead-map[data-eco] .lm-select-row label { font-size:1.08rem; }
+  .eco-planes { padding-block:0; }
+  .eco-key { font-size:.73rem; }
+  #lead-map[data-eco][data-coronary] .lm-heart[hidden] ~ .co-distribution:not(:empty) { display:none; }
+}
+@media(max-width:60rem) {
+  .lm-tabs:has([data-lm-view=echo]) button { padding-inline:3px; gap:5px; }
+}
+@media(max-width:47rem) {
+  dialog:has(#lead-map[data-eco]) { width:min(35rem,100%); --lm-scene-size:clamp(152px,51vw,248px); }
+  .lm-tabs:has([data-lm-view=echo]) button { flex:auto; padding-inline:0; font-size:clamp(.69rem,3.36vw,.9rem); white-space:nowrap; }
+  #lead-map[data-eco] .lm-diagram {
+    grid-template-columns:minmax(0,35fr) minmax(0,65fr); padding:0; gap:0 5px;
+    grid-template-areas:"region region" "model field" "key key" "planes planes" "motion motion" "legend legend";
+  }
+  #lead-map[data-eco] .lm-layers { display:none; }
+  #lead-map[data-eco] .lm-legend { min-height:18px; font-size:.72rem; }
+  #lead-map[data-eco] .lm-legend a { min-height:24px; }
+  #lead-map[data-eco][data-coronary] .lm-heart[hidden] ~ .co-distribution:not(:empty) { display:none; }
+  #lead-map[data-eco] .lm-diagram:has(.lm-native:not([hidden]) .lm-heart[hidden]) {
+    grid-template-areas:"region region" "field field" "key key" "planes planes" "motion motion" "model model";
+    --lm-scene-size:clamp(205px,62vw,288px);
+  }
+  .eco-key { min-height:32px; font-size:.78rem; gap:12px; }
+  .eco-id { font-size:.63rem; left:7px; top:7px; }
+  .eco-id b { font-size:.76rem; }
+  [data-eco-guides] { padding:0; top:0; right:0; }
+  .eco-planes { padding:0; gap:2px; }
+  .eco-planes button { font-size:.83rem; min-height:35px; }
+}
+@media(forced-colors:active) {
+  .eco-planes [aria-pressed=true],[data-eco-guides][aria-pressed=true] { outline:2px solid Highlight; }
+}

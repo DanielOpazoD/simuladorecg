@@ -1,3 +1,6 @@
+import { mountEcho } from "./echo-view";
+import type { Perfusion } from "./coronary-case";
+import type { EchoView } from "./teaching-echo";
 import type { LeadMapStrip } from "./lead-map-data";
 import type { rhythmClock } from "./rhythm-clock";
 import { motionPatterns, motionScale, type RegionalMotion } from "./wall-motion";
@@ -16,7 +19,9 @@ export function regionalTrace(strip:LeadMapStrip,clock:Clock) {
 }
 
 export function mountRegionalView(root:HTMLElement,strip:LeadMapStrip,clock:Clock,
-    initial:RegionalMotion,choose:(mode:RegionalMotion)=>void,seek:Seek) {
+    initial:RegionalMotion,choose:(mode:RegionalMotion)=>void,seek:Seek,
+    wall:Perfusion["wall"],plane?:EchoView) {
+  const echo=mountEcho(root,wall,plane);
   const {samples,peak,rest}=regionalTrace(strip,clock);
   const controls=document.createElement("div");
   controls.className="wm-controls";
@@ -52,6 +57,7 @@ export function mountRegionalView(root:HTMLElement,strip:LeadMapStrip,clock:Cloc
 
   function reflect(i:number) {
     index=i;
+    echo?.reflect(i,samples[i],mode);
     needle.setAttribute("transform",`translate(${x(i)} 0)`);
     marker.style.left=100*x(i)/480+"%";
     marker.style.bottom=(48-y(i,motionScale[mode]))*100/48+"%";
@@ -94,6 +100,7 @@ export function mountRegionalView(root:HTMLElement,strip:LeadMapStrip,clock:Cloc
   return {
     peak,reflect,
     show(active:boolean,sequence:boolean) {
+      echo?.show(active && !sequence);
       controls.hidden=!active;
       track.hidden=!active || sequence;
     },

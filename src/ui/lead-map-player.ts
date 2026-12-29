@@ -95,7 +95,12 @@ export function mountPlayer(host: HTMLElement, motion: LeadMotion, onChange: (fr
     if (raf === null) return;
     if (!host.isConnected || dialog?.open === false || document.hidden || reduced.matches) return pause();
     // Keep fractional samples between paints, especially at the slowest speed.
-    position += Math.max(0, now - last) * fs * Number(speed.value) / 1000;
+    const elapsed = Math.max(0, now - last) * Number(speed.value);
+    // With slow software WebGL a single frame may span the entire beat.
+    // For the paired echo, keep at least six steps per 200 ms rise. Slow
+    // all three views together rather than dropping a mechanical phase.
+    const step = host.closest("[data-eco]") ? Math.min(32, elapsed) : elapsed;
+    position += step * fs / 1000;
     last = Math.max(last, now);
     if (position >= end) return seek(end);
     raf = requestAnimationFrame(tick);

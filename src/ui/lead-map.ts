@@ -7,6 +7,7 @@ import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, mountReel, tria
 import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-lesson";
 import { thoraxSvg } from "./lead-map-thorax";
 
+import type { EchoView } from "./teaching-echo";
 import type { RegionalMotion } from "./wall-motion";
 import { coronaryCase } from "./coronary-case";
 import { mountCoronary } from "./coronary-view";
@@ -43,13 +44,18 @@ function challengeHtml(card: Challenge, answer?: number) {
 /** One snapshot of the current case. Navigating the map never edits the
  * generator, case, paper magnification, active calipers or answer state. */
 export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement | null, beat: number, title: string,
-    entry: { lead?: Lead; pair?: Lead; example?: RegionalMotion; time?: number; focus?: "before"|"after"|"j" } = {}) {
+    entry: { lead?: Lead; pair?: Lead; example?: RegionalMotion; echo?: EchoView; time?: number; focus?: "before"|"after"|"j" } = {}) {
   const data = leadMapData(c, signal, measurement, beat, entry.time);
   const territory = coronaryCase(c,signal,data.strip,entry.example);
   const hasRhythm = rhythmCase(c);
   const clock = hasRhythm || territory ? rhythmClock(c,signal,!!territory?.initial.motion) : null;
   let sequence = hasRhythm && !territory && (!entry.focus || !data.strip);
   const motion = data.strip ? leadMotion(c,signal,data.strip) : null;
+  // Eco is a paired presentation of the heart, with the same lead, scene
+  // and time cursor. Keep the atlas and the other projections unchanged.
+  const {heart:heartTab, ...projections}=views;
+  const tabs={heart:heartTab, ...(territory?.initial.motion ? {echo:{label:"Eco",symbol:"echo"}} : {}), ...projections};
+  let echo=!!(territory?.initial.motion && entry.echo);
   let view: View = "heart";
   const selected: Record<View,Lead> = { heart:"II", axis:"II", triangle:"II", chest:"V1" };
   let peer: Lead | undefined;
@@ -57,9 +63,10 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   peer = data.strip && entry.pair !== selected.heart ? entry.pair : undefined;
   let challenge: Challenge | null = null;
   let asking = false;
-  const tabBar = ids.map(id => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
-    aria-controls="lm-panel" tabindex="${id === view ? 0 : -1}" aria-selected="${id === view}">
-    ${icon(views[id].symbol)}${views[id].label}</button>`).join("");
+  const firstTab=echo?"echo":view;
+  const tabBar = Object.entries(tabs).map(([id,tab]) => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
+    aria-controls="lm-panel" tabindex="${id === firstTab ? 0 : -1}" aria-selected="${id === firstTab}">
+    ${icon(tab.symbol)}${tab.label}</button>`).join("");
   openDialog(`${icon("compass")}${territory ? "Mapa coronario" : clock ? "Explorar el ritmo" : "Explorar el latido"}`,
     `<section id="lead-map"><div class="lm-tabs" role="tablist" aria-label="Vistas del latido">${tabBar}</div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
@@ -99,7 +106,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const coronary = territory && data.strip && clock && mountCoronary(map,territory,data.strip,clock,i=>player?.seek(i),next=>{
     heart.setPerfusion(next);
     scene?.showPerfusion(next);
-  });
+  },entry.echo);
   const disposeAtlas = mountStudyAtlas(map, c, () => {
     player?.pause();
     rhythm?.pause();
@@ -269,7 +276,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   }
   function render() {
     const lead = selected[view];
-    panel.setAttribute("aria-labelledby","lm-tab-"+view);
+    map.toggleAttribute("data-eco",echo);
+    panel.setAttribute("aria-labelledby","lm-tab-"+(echo?"echo":view));
     anatomy.hidden = view !== "heart";
     geometry.hidden = view === "heart";
     if (view === "heart") {
@@ -376,7 +384,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     const tab = target.closest<HTMLButtonElement>("[data-lm-view]");
     if (tab) {
       player?.pause();
-      view = tab.dataset.lmView as View;
+      echo=tab.dataset.lmView==="echo";
+      view = echo ? "heart" : tab.dataset.lmView as View;
       for (const button of map.querySelectorAll<HTMLButtonElement>("[data-lm-view]")) {
         button.setAttribute("aria-selected", String(button === tab));
         button.tabIndex = button === tab ? 0 : -1;

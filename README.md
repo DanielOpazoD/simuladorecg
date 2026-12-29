@@ -1,6 +1,12 @@
-# ECG Lab — v1.11.0
+# ECG Lab — v1.12.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Ecocardiografía sincronizada
+
+En un infarto focal abre **Explorar → Caso → Eco** y pulsa **Ver sístole**. Elige A4C, A2C, PLAX o PSAX para ver cómo cambia la pared visible con el plano. El ECG y el corazón 3D mantienen el mismo instante. Con **Guías**, la línea ámbar sigue el borde endocárdico de la región de interés y la discontinua muestra su posición normal simulada. Si la región queda fuera del corte, pulsa el plano sugerido.
+
+Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=A2C` o `?caso=rv_infarct&explorar=V1&movimiento=acinesia&eco=A4C`. La [guía de eco](docs/eco-sincronizada.md) describe el modelo cualitativo y sus límites. Consulta también la [correspondencia de planos y segmentos](docs/eco-planos.md).
 
 ## Movimiento regional
 

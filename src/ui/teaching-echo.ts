@@ -1,7 +1,7 @@
 import { LEADS, type ECGCase, type Lead, type Signal } from "../engine/types";
 import { esc } from "./helpers";
 import "./teaching-echo.css";
-import { ECHO_DELAY_S, teachingContraction } from "./wall-motion";
+import { ECHO_DELAY_S, motionScale, teachingContraction } from "./wall-motion";
 export { ECHO_DELAY_S, teachingContraction };
 
 export type EchoView = "PLAX" | "PSAX" | "A4C" | "A2C";
@@ -60,7 +60,7 @@ export function teachingEchoCycle(signal: Signal, beatIndex: number): EchoCycle 
 export function wallGeometry(motion: WallMotion, contraction: number): { excursion: number; thickness: number } {
   const f = Math.max(0, Math.min(1, Number.isFinite(contraction) ? contraction : 0));
   // Original visual parameters, not clinical thresholds or volume measurements.
-  const factor = { normal: 1, hypo: .35, aki: 0, dys: -.35 }[motion];
+  const factor = motionScale[motion === "aki" ? "akinetic" : motion === "dys" ? "dyskinetic" : motion];
   return { excursion: .18 * factor * f, thickness: 1 + .45 * factor * f };
 }
 

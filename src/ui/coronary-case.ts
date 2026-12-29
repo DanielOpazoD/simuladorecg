@@ -42,7 +42,7 @@ const anterior:Lead[] = ["V1","V2","V3","V4"];
 const inferior:Lead[] = ["II","III","aVF"];
 const lateral:Lead[] = ["I","aVL","V5","V6"];
 
-function plan(c:ECGCase):CoronaryCase|null {
+export function coronaryPlan(c:ECGCase):CoronaryCase|null {
   const kind=c.ischemia;
   if (kind==="none" || c.rhythm==="vf" || c.rhythm==="asystole" || noConductedBeats(c)) return null;
   // The acquired old-infarction populations do not encode an angiographic culprit.
@@ -116,7 +116,7 @@ function regionalExample(c:ECGCase,s:Signal,strip:LeadMapStrip,info:CoronaryCase
 }
 
 export function coronaryCase(c:ECGCase,s:Signal,strip:LeadMapStrip|null,example?:RegionalMotion) {
-  const info=plan(c);
+  const info=coronaryPlan(c);
   if (!info || !strip || s.events.beats[strip.beatIndex]?.kind!=="normal") return null;
   const {fs,start,qrsStart,qrsEnd,beatIndex}=strip;
   const b=s.events.beats[beatIndex];

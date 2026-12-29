@@ -2,6 +2,7 @@ import type { Lead } from "../engine/types";
 import type { MotionFrame } from "./lead-map-motion";
 import type { LeadMapStrip } from "./lead-map-data";
 import { arteryNames, wallNames, type CoronaryMap, type Perfusion } from "./coronary-case";
+import type { EchoView } from "./teaching-echo";
 import { mountRegionalView } from "./regional-view";
 import type { rhythmClock } from "./rhythm-clock";
 import type { RegionalMotion } from "./wall-motion";
@@ -92,7 +93,7 @@ function annotate(strip:LeadMapStrip, container:HTMLElement, map:CoronaryMap, pa
 }
 
 export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapStrip,
-    clock:ReturnType<typeof rhythmClock>, seek:(n:number)=>void, change:(p:Perfusion)=>void) {
+    clock:ReturnType<typeof rhythmClock>, seek:(n:number)=>void, change:(p:Perfusion)=>void, plane?:EchoView) {
   const {info,rows}=data;
   const header=root.querySelector<HTMLElement>(".co-key")!;
   const reading=root.querySelector<HTMLElement>(".lm-reading")!;
@@ -102,7 +103,7 @@ export function mountCoronary(root:HTMLElement, data:CoronaryMap, strip:LeadMapS
   let lead:Lead=info.pair[0], other:Lead|undefined;
   let last="", caution="";
   const setMotion=layerPicker(header,data,change);
-  const regional=data.initial.motion && mountRegionalView(root,strip,clock,data.initial.motion,setMotion,seek);
+  const regional=data.initial.motion && mountRegionalView(root,strip,clock,data.initial.motion,setMotion,seek,info.wall,plane);
   if (!webglAvailable(root)) {
     for (const layer of header.querySelectorAll<HTMLButtonElement>("[data-co-layer]")) {
       layer.disabled=true;

@@ -7,6 +7,7 @@ import "./ui/measurement-presentation.css";
 import { findingTarget } from "./ui/reading-focus";
 import { readingOverlay } from "./ui/reading-overlay";
 import { renderAutomaticIntervals } from "./ui/automatic-intervals";
+import { echoFromQuery } from "./ui/echo-view";
 import { motionFromQuery } from "./ui/wall-motion";
 import { openLeadMap } from "./ui/lead-map";
 import { mountLeadExplorer, type LensMode } from "./ui/lead-explorer";
@@ -496,7 +497,7 @@ function publishSignal(next: Signal, measured: Measurement, requestId: number, c
       firstReading = false;
       const lead = LEADS.find(key=>key===entryQuery.get("explorar"));
       const pair = LEADS.find(key=>key===entryQuery.get("comparar"));
-      if (lead && !$<HTMLDialogElement>("#dialog").open) exploreBeat({lead,pair,example:motionFromQuery(entryQuery.get("movimiento"))});
+      if (lead && !$<HTMLDialogElement>("#dialog").open) exploreBeat({lead,pair,echo:echoFromQuery(entryQuery.get("eco")),example:motionFromQuery(entryQuery.get("movimiento"))});
     }
 }
 const controller = new SignalController(
