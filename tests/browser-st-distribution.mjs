@@ -1,3 +1,4 @@
+import { reveal } from "./support/study-controls.mjs";
 /** Production UI + independent sample-window oracle. No renderer/measurement imports. */
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -37,6 +38,7 @@ try {
    if (family !== 'sinus') { await chooseCatalogPreset(page, family); await page.locator('#signal-loading').waitFor({ state:'hidden' }); }
    const trace = await readTrace(page), before = fingerprint(trace), count = await workerReplies(page);
    const paperBefore = hash(await page.locator('#ecg').evaluate(c => c.toDataURL()));
+   await reveal(page,'.reading-more');
    await page.locator('#structured-description [data-action=st-reference]').click();
    await page.locator('#dialog [data-action=st-distribution]').click();
    const map = page.locator('.st-distribution'); await map.waitFor();
@@ -85,6 +87,7 @@ try {
   if (variant.width === 1440) {
    const base = (await readTrace(page)).case;
    await settledTrace(page, () => page.locator('#file-input').setInputFiles({name:'reversed.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...base,artifacts:{...base.artifacts,reversed:true}}))}));
+   await reveal(page,'.reading-more');
    await page.locator('#structured-description [data-action=st-reference]').click();
    await page.locator('#dialog [data-action=st-distribution]').click();
    assert.match(await page.locator('.st-distribution-warning').innerText(), /invertidos/);
@@ -97,7 +100,7 @@ try {
    // Negative control: even a forged route activation cannot reveal the hidden exercise.
    await page.evaluate(() => {const b=document.createElement('button');b.dataset.action='st-distribution';document.body.append(b);b.click();b.remove();});
    assert.equal(await page.locator('#dialog').evaluate(d => d.open),false);
-   await page.getByRole('button',{name:'Salir de práctica'}).click();
+   await page.getByRole('button',{name:'Leer',exact:true}).click();
    results.push({ reversedOrientationBlocked:true, concealedPracticeRouteBlocked:true });
   }
   await page.close();

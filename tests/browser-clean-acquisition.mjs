@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** User-selected clean acquisition; final worker samples, real controls and files. */
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -68,7 +69,7 @@ try {
   const clean=await snapshot(page),manual={...clean.ecg,artifacts:{...clean.ecg.artifacts,baseline:.2,muscle:.2}};
   await importCase(page,manual);const noisyManual=await snapshot(page);assert.deepEqual(noisyManual.ecg.artifacts,manual.artifacts);assert.notDeepEqual(noisyManual.leads,clean.leads);
   await importCase(page,clean.ecg);assert.deepEqual((await snapshot(page)).leads,clean.leads);
-  await page.locator('[data-action=export]').click();
+  await chooseTool(page,'export');
   const promise=page.waitForEvent('download');await page.locator('[data-action=json]').click();const download=await promise;await download.saveAs(resolve(out,`case-${width}.json`));
   const saved=JSON.parse(await readFile(resolve(out,`case-${width}.json`),'utf8'));assert.equal(saved.acquisition,'ideal');
   const pngPromise=page.waitForEvent('download');await page.locator('[data-action=png]').click();await (await pngPromise).saveAs(resolve(out,`clean-${width}-export.png`));
@@ -77,12 +78,12 @@ try {
   const legacy={...saved};delete legacy.acquisition;await importCase(page,legacy);assert.equal(await page.evaluate(()=>window.__ecgTap.last.ecg.acquisition),'realistic');
   const linked={...saved,acquisition:'realistic'};await page.goto(url+'#case='+Buffer.from(JSON.stringify(linked)).toString('base64url'));
   await page.locator('#signal-loading').waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>window.__ecgTap.last.ecg.acquisition),'realistic');
-  await page.locator('[data-action=quiz]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
+  await page.locator('[data-action=practice]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
   const quizText=await page.locator('#quiz-panel').innerText();await chooseAcquisition(page,'ideal');assert.equal(await page.locator('#quiz-panel').innerText(),quizText);
-  assert.equal(await page.locator('[data-action=compare]').isHidden(),true);await page.getByRole('button',{name:'Salir de práctica'}).click();
+  assert.equal(await page.locator('[data-action=compare]').isHidden(),true);await page.getByRole('button',{name:'Leer',exact:true}).click();
   assert.equal(await page.locator('[data-key="acquisition"]').count(),0);
   assert.equal(await page.evaluate(()=>window.__ecgTap.last.ecg.acquisition),'ideal');
-  await page.locator('[data-action=about]').click();await page.getByText('Cómo se genera este ECG',{exact:true}).click();assert.match(await page.locator('#dialog').innerText(),/sin ruido de adquisición añadido/);
+  await chooseTool(page,'about');await page.getByText('Cómo se genera este ECG',{exact:true}).click();assert.match(await page.locator('#dialog').innerText(),/sin ruido de adquisición añadido/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.close();
  }

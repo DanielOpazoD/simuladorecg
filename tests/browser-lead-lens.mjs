@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -18,14 +19,14 @@ try{
    const trace=await readTrace(page),replies=await workerReplies(page),canvas=await page.locator('#ecg').evaluate(c=>c.toDataURL());
    let intervalColors;
    if(id==='sinus'){
-    await page.locator('[data-action="automatic"]').click();
+    await chooseTool(page,'automatic');
     intervalColors=await page.locator('#automatic-overlay [data-interval]').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.dataset.interval,getComputedStyle(e).color])));
     const summaryColors=await page.locator('#metrics [data-metric] > span').evaluateAll(es=>Object.fromEntries(es.map(e=>[e.parentElement.dataset.metric,getComputedStyle(e).color])));
     for(const key of ['pr','qrs','qt'])assert.equal(summaryColors[key],intervalColors[key],'The metric identity must agree in summary and paper');
     const review=await page.locator('#automatic-overlay text').evaluateAll(es=>es.some(e=>e.textContent.endsWith('*')));
     assert.equal(await page.locator('.auto-review').count(),review?1:0);
     const bounds=await page.locator('#ecg').boundingBox();
-    await page.locator('[data-action="automatic"]').click();
+    await chooseTool(page,'automatic');
     assert.deepEqual(await page.locator('#ecg').boundingBox(),bounds,'Hiding marks must not move the ECG');
    }
    const opener=page.locator('[data-reading-segment="7"]');

@@ -277,7 +277,7 @@ function renderReadingLesson(map: ReturnType<typeof studyMap>) {
   const ready = !!description && session.canExport && signal && key === publishedLessonKey;
   if (ready && signal === readingLessonSignal && key === readingLessonKey) return;
   disposeReadingLesson?.(); disposeReadingLesson = null;
-  host.replaceChildren(); host.hidden = true; readingLessonSignal = null; readingLessonKey = "";
+  host.replaceChildren(); host.hidden = true; delete host.dataset.kind; readingLessonSignal = null; readingLessonKey = "";
   if (!ready || !signal) return;
   const entry = echoEntry(map);
   if (entry) {

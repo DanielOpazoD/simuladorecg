@@ -96,11 +96,11 @@ try{
     assert.match(await page.locator('.lead-observation').textContent(),/brazos invertidos/);
     await page.keyboard.press('Escape');results.push({reversed:true,connectionNoticePreserved:true});
    }
-   await page.locator('[data-action="quiz"]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
+   await page.locator('[data-action="practice"]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
    assert.equal(await page.locator('.reading-education').isVisible(),false,'No educational answer may leak into concealed practice');
    assert.equal(await page.locator('.reading-education').textContent(),'');
    assert.equal(await page.locator('#reading-lesson').textContent(),'');
-   await page.getByRole('button',{name:'Salir de práctica'}).click();results.push({practiceConcealed:true});
+   await page.getByRole('button',{name:'Leer',exact:true}).click();results.push({practiceConcealed:true});
   }
   await page.close();
  }

@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** Inline education: native interactions, lifecycle, source and paper preservation. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -8,7 +9,7 @@ import {chooseCatalogPreset} from './support/catalog-navigation.mjs';
 import {installWorkerTap,readTrace,workerReplies} from './support/worker-tap.mjs';
 const out=resolve(process.argv[2]??'../ECG-QA/inline-reading');await mkdir(dirname(out),{recursive:true});await mkdir(out);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-const browser=await chromium.launch(),results=[],errors=[];let failure,active;
+const browser=await chromium.launch({args:["--disable-webgl"]}),results=[],errors=[];let failure,active;
 const url=process.env.ECG_TEST_URL??'http://127.0.0.1:4173/';
 const paper=p=>p.locator('#ecg').evaluate(e=>{const b=e.getBoundingClientRect();return {x:b.x+scrollX,y:b.y+scrollY,w:b.width,h:b.height,png:e.toDataURL()};});
 try{
@@ -21,37 +22,46 @@ try{
   assert.equal(await page.locator('[data-action=teaching],#teaching-root,[data-teach]').count(),0);
   for(const id of view.width===1440?['anterior','inferior','inferior_lcx']:['anterior']){
    await chooseCatalogPreset(page,id);await page.locator('#signal-loading').waitFor({state:'hidden'});
-   const root=page.locator('#reading-lesson');await root.locator('.lesson-echo').waitFor({state:'visible'});
-   // Electrical reading first: the structured sheet precedes the contraction scheme in the DOM and on screen.
-   const order=await page.evaluate(()=>{const d=document.querySelector('#structured-description'),r=document.querySelector('#reading-lesson');return {dom:!!(d.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING),visual:d.getBoundingClientRect().bottom<=r.getBoundingClientRect().top+1};});
-   assert.deepEqual(order,{dom:true,visual:true},'Electrical sheet precedes the contraction scheme');
-   assert.match(await root.locator('figcaption').innerText(),/ilustrativo/i);assert.equal(await root.locator('.lesson-echo-copy p').count(),1);
-   if(view.width===1440){const f=await root.locator('.lesson-echo figure').boundingBox();assert(f.width>=220&&f.width<=300,'Compact figure on desktop');}
-   const source=await readTrace(page,{seconds:65}),before=hash(source),replies=await workerReplies(page),initial=await paper(page);
-   assert.equal(await root.locator('button').count(),1);assert.equal(await root.locator('input').count(),1);assert.equal(await root.locator('select,details').count(),0);
-   const slider=root.locator('input'),play=root.locator('button');await root.scrollIntoViewIfNeeded();
-   assert.equal(await root.getAttribute('data-playing'),'false');
-   const start=+(await root.getAttribute('data-start')),end=+(await root.getAttribute('data-end'));
-   assert(start>=0&&end>start&&end<=10);assert(source.events.beats.some(b=>Math.abs(b.time-start)<1e-9));
-   await slider.press('End');assert.equal(+await root.getAttribute('data-time'),end);assert.equal(await root.getAttribute('data-playing'),'false');
-   assert.equal(await slider.getAttribute('aria-valuetext'),'Reposo');await slider.press('Home');
-   await play.click();await page.waitForFunction(()=>{const r=document.querySelector('#reading-lesson');return +r.dataset.time>+r.dataset.start+.025;});
-   await play.click();assert.equal(await root.getAttribute('data-playing'),'false');
-   const time=await root.getAttribute('data-time');
-   await page.locator('[data-action=theme]').click();assert.equal(await root.getAttribute('data-time'),time,'Theme must not reset lesson');
-   await page.locator('[data-action=theme]').click();
-   await root.scrollIntoViewIfNeeded();await play.click();
-   await page.locator('[data-action=measurements]').first().click();await page.locator('#dialog[open]').waitFor();
-   await page.waitForFunction(()=>document.querySelector('#reading-lesson').dataset.playing==='false');await page.keyboard.press('Escape');
-   assert.deepEqual(await paper(page),initial);assert.equal(hash(await readTrace(page,{seconds:65})),before);assert.equal(await workerReplies(page),replies);
-   await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>document.querySelector('[data-lesson-play]').disabled);assert(await play.isDisabled());await slider.press('End');assert.equal(+await root.getAttribute('data-time'),end);await slider.press('Home');
-   await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>!document.querySelector('[data-lesson-play]').disabled);assert(await play.isEnabled());
-   await root.scrollIntoViewIfNeeded();await page.screenshot({path:resolve(out,`${id}-${view.width}-reading.png`),fullPage:true});
+   const root=page.locator('#reading-lesson');
+   const open=root.locator('[data-action=wall-echo]');
+   await open.waitFor();
+   assert.equal(await root.getAttribute('data-kind'),'integrated');
+   assert.equal(await root.locator('button').count(),1);
+   assert.match(await root.innerText(),/ilustrativa/);
+   const order=await page.evaluate(()=>{
+     const text=document.querySelector('#reading-education'),action=document.querySelector('#reading-lesson');
+     return !!(text.compareDocumentPosition(action)&Node.DOCUMENT_POSITION_FOLLOWING)
+       && text.getBoundingClientRect().bottom<=action.getBoundingClientRect().top+1;
+   });
+   assert(order,'Electrical explanation precedes the echo action');
+   const before=hash(await readTrace(page,{seconds:65})),replies=await workerReplies(page),initial=await paper(page);
+   await chooseTool(page,'theme');await chooseTool(page,'theme');
+   await open.click();
+   const slider=page.locator('#lm-time'),play=page.locator('[data-lm-play]');
+   await page.locator('.eco-scan').waitFor();
+   assert.equal(await play.getAttribute('aria-pressed'),'false');
+   const end=await slider.getAttribute('max');
+   assert(Number(end)>0);
+   await slider.press('End');assert.equal(await slider.inputValue(),end);
+   await slider.press('Home');assert.equal(await slider.inputValue(),'0');
+   await play.click();await page.waitForFunction(()=>+document.querySelector('#lm-time').value>1);
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await page.locator('[data-lm-play]:disabled').waitFor();
+   assert.equal(await play.getAttribute('aria-pressed'),'false');
+   await slider.press('End');assert.equal(await slider.inputValue(),end);
+   await slider.press('Home');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.locator('[data-lm-play]:enabled').waitFor();
+   await page.screenshot({path:resolve(out,`${id}-${view.width}-reading.png`)});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.keyboard.press('Escape');await page.locator('#lead-map').waitFor({state:'detached'});
+   assert.deepEqual(await paper(page),initial);
+   assert.equal(hash(await readTrace(page,{seconds:65})),before);assert.equal(await workerReplies(page),replies);
    if(view.width===320){
     await page.addStyleTag({content:'html {font-size:200% !important}'});await root.scrollIntoViewIfNeeded();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Text 200%: no page overflow');
-    const r=await slider.boundingBox();assert(r.height>=44&&r.width>=100);await page.screenshot({path:resolve(out,'320-text-200.png')});
+    const r=await open.boundingBox();assert(r.height>=44&&r.width>=100);
+    await page.screenshot({path:resolve(out,'320-text-200.png')});
    }
    results.push({id,view,sourceHash:before,sourceAndMeasuresPreserved:true,paperStable:true,explicitMotion:true,reducedMotion:true,electricalFirst:true});
   }
@@ -63,8 +73,9 @@ try{
   }
   if(view.width===1440){
    await chooseCatalogPreset(page,'anterior');await page.locator('#signal-loading').waitFor({state:'hidden'});
-   await page.locator('#reading-lesson').scrollIntoViewIfNeeded();await page.locator('[data-lesson-play]').click();
-   await page.waitForFunction(()=>document.querySelector('#reading-lesson').dataset.playing==='true');
+   await page.locator('[data-action=wall-echo]').click();await page.locator('[data-lm-play]').click();
+   await page.locator('[data-lm-play][aria-pressed=true]').waitFor();
+   await page.keyboard.press('Escape');await page.locator('#lead-map').waitFor({state:'detached'});
    await chooseCatalogPreset(page,'af');await page.locator('#signal-loading').waitFor({state:'hidden'});
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    assert(await page.locator('#reading-lesson').isHidden());assert.equal(await page.locator('#reading-lesson').getAttribute('data-kind'),null);
@@ -73,9 +84,9 @@ try{
    await page.goto(url+'#case='+Buffer.from(JSON.stringify(c)).toString('base64url'));await page.locator('#signal-loading').waitFor({state:'hidden'});assert(await page.locator('#reading-lesson').isHidden());
    c.phase='acute';c.artifacts.reversed=true;
    await page.goto(url+'#case='+Buffer.from(JSON.stringify(c)).toString('base64url'));await page.locator('#signal-loading').waitFor({state:'hidden'});assert(await page.locator('#reading-lesson').isHidden());
-   await page.locator('[data-action=quiz]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
+   await page.locator('[data-action=practice]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
    assert.equal(await page.locator('#reading-education').textContent(),'');assert.equal(await page.locator('#reading-lesson').textContent(),'');assert.equal(await page.locator('#reading-lesson').getAttribute('data-kind'),null);
-   await page.getByRole('button',{name:'Salir de práctica'}).click();results.push({practiceConcealed:true,reversedAndChronicExcluded:true});
+   await page.getByRole('button',{name:'Leer',exact:true}).click();results.push({practiceConcealed:true,reversedAndChronicExcluded:true});
   }
   await page.close();
  }

@@ -1,3 +1,4 @@
+import { reveal, chooseTool } from "./support/study-controls.mjs";
 /** Independent catalog comparison: final worker samples and raster calibration.
  * No renderer helper participates in the oracle. */
 import { chromium } from 'playwright';
@@ -91,12 +92,13 @@ try {
   await page.waitForFunction(()=>document.querySelector('#signal-loading').hidden&&window.__comparisonAudit.workers.some(w=>w.last?.ecg.presetId==='anterior'));
   await page.evaluate(()=>{window.__comparisonAudit.mainId=window.__comparisonAudit.workers.findLast(w=>!w.terminated&&w.last?.ecg.presetId==='anterior').id;});
   const visibleControls=await page.locator('.trace-toolbar button, .trace-toolbar summary').evaluateAll(es=>es.filter(e=>e.checkVisibility()).length);
-  assert.equal(visibleControls,8,'Reuse the five reading actions and the three existing zoom controls');
+  assert.equal(visibleControls,width<=376?4:7,'Medir, Comparar casos, Ajustar, Vista and inline zoom on wide screens');
   assert.equal(await page.locator('.view-options details').count(),0,'Flat «Vista»: no nested disclosures');
+  await reveal(page,'.utilities');
   const info=page.getByRole('button',{name:'Información y fuentes',exact:true});
-  assert.equal(await info.count(),1);assert(await info.isVisible());assert.equal((await info.innerText()).trim(),'');
+  assert.equal(await info.count(),1);assert(await info.isVisible());assert.equal((await info.innerText()).trim(),'Información y fuentes');
   await info.click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');
-  assert(await info.evaluate(e=>document.activeElement===e),'Closing information must restore focus to its icon');
+  assert(await page.locator('.utilities summary').evaluate(e=>document.activeElement===e),'Return focus to the visible menu trigger');
   assert.equal(await page.locator('[data-action=lens-previous], [data-action=lens-change]').count(),0);
   const speed=width===1440?50:25,gain=width===1440?5:10;
   if(width===1440){await page.locator('.paper-menu > summary').click();await page.locator('[data-key="view.speed"]').selectOption('50');await page.locator('[data-key="view.gain"]').selectOption('5');await page.locator('.paper-menu > summary').click();}
@@ -104,9 +106,9 @@ try {
   const lead=page.locator('[data-reading-segment="7"]');await lead.click();
   assert.equal(await page.locator('#lead-explorer').getAttribute('data-lead'),'V2');
   await page.keyboard.press('Escape');assert.equal(await lead.evaluate(e=>e===document.activeElement),true);
-  await page.locator('[data-action=automatic]').click();
+  await chooseTool(page,'automatic');
   const automatic=await page.locator('#automatic-overlay').innerHTML();
-  await page.locator('[data-action=caliper]').click();
+  await chooseTool(page,'caliper');
   await page.locator('#caliper-segment').selectOption('0');
   await page.locator('#caliper-endpoint').selectOption('1');await page.locator('#caliper-time').fill('200');await page.locator('#caliper-time').press('Tab');
   await page.locator('#caliper-endpoint').selectOption('2');await page.locator('#caliper-time').fill('400');await page.locator('#caliper-time').press('Tab');
@@ -182,7 +184,7 @@ try {
   const workers=await page.evaluate(()=>window.__comparisonAudit.workers.length);
   await page.evaluate(()=>{const button=document.createElement('button');button.dataset.action='compare';document.body.append(button);button.click();button.remove();});
   assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);assert.equal(await page.evaluate(()=>window.__comparisonAudit.workers.length),workers);
-  await page.getByRole('button',{name:'Salir de práctica'}).click();assert.equal(await page.locator('vite-error-overlay').count(),0);
+  await page.getByRole('button',{name:'Leer',exact:true}).click();assert.equal(await page.locator('vite-error-overlay').count(),0);
   results.push({width,speed,gain,visibleControls,calibration,erasedCalibrationRejected:true,latestReference:true,completeRecordUnchanged:true,mainCanvasUnchanged:true,cleanupPending:true,keyboardFocus:true,practiceRouteBlocked:true});await page.close();
  }
  assert.deepEqual(errors,[]);

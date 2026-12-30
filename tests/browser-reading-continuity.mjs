@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** Reading-only actions retain measurements; new samples/geometry invalidate them. */
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -9,7 +10,7 @@ const out=resolve(process.argv[2]??'../ECG-QA/reading-continuity');await mkdir(o
 const browser=await chromium.launch(),results=[],errors=[];let failure,active;
 const value=p=>p.locator('#measurement-values').getAttribute('data-ms');
 async function measure(p){
- if(await p.locator('[data-action=caliper]').getAttribute('aria-pressed')!=='true')await p.locator('[data-action=caliper]').click();
+ if(await p.locator('[data-action=caliper]').getAttribute('aria-pressed')!=='true')await chooseTool(p,'caliper');
  await p.locator('#caliper-endpoint').selectOption('1');await p.locator('#caliper-time').fill('137');await p.locator('#caliper-time').press('Tab');
  await p.locator('#caliper-endpoint').selectOption('2');await p.locator('#caliper-time').fill('459');await p.locator('#caliper-time').press('Tab');
  assert.equal(await value(p),'322');
@@ -25,7 +26,7 @@ try{
    await chooseCatalogPreset(p,id);await p.locator('#signal-loading').waitFor({state:'hidden'});await measure(p);
    const count=await workerReplies(p),original=await p.locator('#ecg').evaluate(e=>e.toDataURL());
    await p.locator('[data-finding]').first().click();assert.equal(await p.locator('[data-action=caliper]').getAttribute('aria-label'),'Mostrar medición');
-   await p.locator('[data-action=caliper]').click();assert.equal(await value(p),'322');
+   await chooseTool(p,'caliper');assert.equal(await value(p),'322');
    await settings(p);await p.locator('[data-key="view.grid"]').uncheck();assert.equal(await value(p),'322');
    await p.locator('[data-key="view.grid"]').check();assert.equal(await value(p),'322');
    assert.equal(await p.locator('#ecg').evaluate(e=>e.toDataURL()),original,'Grid roundtrip restores exact rendered pixels');
@@ -33,7 +34,7 @@ try{
    await p.locator('.paper-menu > summary').click();
    await chooseCatalogPreset(p,id);assert.equal(await value(p),'322','Reselecting a complete identical preset is a no-op');
    assert.equal(await workerReplies(p),count,'Reading actions must not regenerate signal');
-   await p.locator('[data-action=caliper]').click();
+   await chooseTool(p,'caliper');
    while(await p.locator('[data-action=zoom-reset]').innerText()!=='200 %')await p.locator('[data-action=zoom-in]').click();
    await p.locator('[data-reading-segment="10"]').scrollIntoViewIfNeeded();await settings(p);
    // Dispatch synchronously to inspect the loading frame, before worker delivery.

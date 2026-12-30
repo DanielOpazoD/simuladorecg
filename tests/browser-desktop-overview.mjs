@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** Full desktop sheet, stable reading actions, deliberate zoom and accessible sources. */
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -52,7 +53,7 @@ try{
   assert.match(await page.locator('[data-reading-segment="12"]').getAttribute('aria-label'),/II, tramo 0 a 10 segundos/);
   const landscape=await geometry(page),landscapeRaster=await pulsePixels(page,false,275);
   assert(calibrated(landscapeRaster),JSON.stringify(landscapeRaster));assert(!calibrated(landscapeRaster,1.25));assert(!calibrated(await pulsePixels(page,true,275)));
-  await page.locator('[data-action=automatic]').click();await page.screenshot({path:resolve(out,`${viewport.width}-landscape.png`)});await page.locator('[data-action=automatic]').click();
+  await chooseTool(page,'automatic');await page.screenshot({path:resolve(out,`${viewport.width}-landscape.png`)});await chooseTool(page,'automatic');
   await selectFormat(page,'6x2');await page.waitForTimeout(250);const portrait=await geometry(page);
   const enlargement=(landscape.width/275)/(portrait.width/273);
   // The right rail can make the compact sheet width-limited even at 1440 px.
@@ -70,10 +71,10 @@ try{
     const g=await geometry(page);assert(g.overflow<=2&&g.verticalOverflow<=2,JSON.stringify(g));assert(g.bottom<=g.viewport,JSON.stringify(g));assert(Math.abs(g.canvasRatio-g.displayRatio)<.015,'Uniform aspect ratio');
     assert.equal(await page.locator('#trace-scroll-hint').count(),0);
     const plain=await page.locator('#ecg').evaluate(e=>e.toDataURL());
-    await page.locator('[data-action=automatic]').click();assert.deepEqual(await geometry(page),g);
+    await chooseTool(page,'automatic');assert.deepEqual(await geometry(page),g);
     const labels=await page.locator('#automatic-overlay text').evaluateAll(es=>es.map(e=>({font:parseFloat(getComputedStyle(e).fontSize)*e.getScreenCTM().a,box:e.getBoundingClientRect().toJSON()})));
     assert(labels.every(l=>l.font>=13.9));
-    await page.locator('[data-action=automatic]').click();assert.deepEqual(await geometry(page),g);
+    await chooseTool(page,'automatic');assert.deepEqual(await geometry(page),g);
     assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),plain);
     results.push({viewport,id,format,geometry:g,labels:labels.length});
    }
@@ -86,8 +87,8 @@ try{
   results.push({viewport,raster,negativeControls:true});
   await page.locator('[data-action=zoom-in]').click();const enlarged=await geometry(page);assert(Math.abs(enlarged.width/before.width-1.25)<.002);assert(Math.abs(enlarged.height/before.height-1.25)<.002);
   await page.locator('[data-action=zoom-reset]').click();assert.deepEqual(await geometry(page),before);assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),plain);
-  await page.locator('[data-action=automatic]').click();await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,`${viewport.width}.png`)});
-  const info=page.getByRole('button',{name:'Información y fuentes',exact:true});assert.equal((await info.innerText()).trim(),'');await info.click();await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');assert(await info.evaluate(e=>e===document.activeElement));
+  await chooseTool(page,'automatic');await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:resolve(out,`${viewport.width}.png`)});
+  await chooseTool(page,'about');await page.getByRole('dialog').waitFor();await page.keyboard.press('Escape');assert(await page.locator('.utilities summary').evaluate(e=>e===document.activeElement));
   await page.close();
  }
  assert.deepEqual(errors,[]);

@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -154,10 +155,10 @@ try{
   assert.equal(await index.locator('[aria-pressed=true]').evaluate(e=>e===document.activeElement),true);
   assert.equal(await workerReplies(page),afterSelection,'Returning and clearing search must not regenerate a case');
   if(await page.locator('#catalog').evaluate(e=>e.classList.contains('open')))await page.locator('[data-action=close-catalog]').click();
-  await page.locator('[data-action=about]').click();
+  await chooseTool(page,'about');
   if(!view.zoom)await fits('#dialog');
   assert.equal(await page.locator('.information-section[open]').count(),0);await closeDialog();
-  await page.locator('[data-action=export]').click();
+  await chooseTool(page,'export');
   if(!view.zoom)await fits('#dialog');
   assert.equal(await page.locator('.local-case-storage').evaluate(e=>e.open),false);
   await page.locator('.local-case-storage > summary').click();await page.locator('#save-name').fill('Ensayo de navegación');

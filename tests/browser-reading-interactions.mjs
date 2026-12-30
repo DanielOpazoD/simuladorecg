@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** Actual UI, complete worker records, exports and independent sample checks. */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -13,7 +14,7 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const signature=async page=>hash(JSON.stringify(await readTrace(page,{seconds:65})));
 const browser=await chromium.launch({headless:true}),report={cases:[],errors:[],warnings:[],clinicalValidation:false};let active,failure;
 async function importCase(page,c){const n=await workerReplies(page);await page.locator('#file-input').setInputFiles({name:'case.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(c))});await waitForReply(page,n);}
-async function png(page,name){await page.locator('[data-action=export]').click();const p=page.waitForEvent('download');await page.locator('[data-action=png]').click();await(await p).saveAs(resolve(out,name));await page.locator('[data-action=close-dialog]').click();return hash(await readFile(resolve(out,name)));}
+async function png(page,name){await chooseTool(page,'export');const p=page.waitForEvent('download');await page.locator('[data-action=png]').click();await(await p).saveAs(resolve(out,name));await page.locator('[data-action=close-dialog]').click();return hash(await readFile(resolve(out,name)));}
 async function assertBoxes(page,trace){
  const boxes=await page.locator('.reading-focus-box').evaluateAll(es=>es.map(e=>({...e.dataset,x:Number(e.getAttribute('x')),width:Number(e.getAttribute('width'))})));
  for(const b of boxes){const lo=Math.round(Number(b.start)*trace.fs),hi=Math.round(Number(b.end)*trace.fs),a=trace.leads[b.lead].slice(lo,hi+1);
@@ -81,9 +82,9 @@ try{
   const cb=await page.locator('#ecg').boundingBox();await page.evaluate(()=>scrollTo(0,0));await page.locator('#canvas-wrap').evaluate(e=>e.scrollLeft=0);
   const rect=await page.locator('#ecg').boundingBox(),x=rect.x+110,y=rect.y+190;
   await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+45,y+15,{steps:5});await page.mouse.up();assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);
-  await startManualMeasurement(page);assert.equal(await page.locator('#reading-overlay').isHidden(),true);await page.locator('#ecg').click({position:{x:150,y:190}});assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);await page.locator('[data-action=caliper]').click();
-  await page.locator('[data-action=quiz]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});assert.equal(await page.locator('[data-finding]').count(),0);assert.equal(await page.locator('#reading-overlay').isHidden(),true);
-  await page.getByRole('button',{name:'Salir de práctica'}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await startManualMeasurement(page);assert.equal(await page.locator('#reading-overlay').isHidden(),true);await page.locator('#ecg').click({position:{x:150,y:190}});assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);await chooseTool(page,'caliper');
+  await page.locator('[data-action=practice]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});assert.equal(await page.locator('[data-finding]').count(),0);assert.equal(await page.locator('#reading-overlay').isHidden(),true);
+  await page.getByRole('button',{name:'Leer',exact:true}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.close();
  }
  assert.deepEqual(report.errors,[]);
