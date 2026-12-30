@@ -1,6 +1,10 @@
-# ECG Lab — v1.15.0
+# ECG Lab — v1.16.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Lectura visual del QRS
+
+En **Leer → Ritmo sinusal → Ver el eje en II**, observa cómo cambia el área del QRS entre dos ejemplos. Pulsa **Latido completo** para situarlo entre P y T. En **Explorar → QRS → Este caso** puedes elegir dos de las doce derivaciones y comparar el mismo latido a igual escala. [Cómo se dibujan los trazados y cuándo se omiten las etiquetas](docs/qrs-visual.md).
 
 ## Leer, Explorar y Practicar
 

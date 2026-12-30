@@ -33,10 +33,8 @@ dialog:has(#lead-map) .dialog-head h2 svg { width:32px; height:32px; }
 .lm-loading-inline { color:var(--muted); }
 .lm-note { border-top:0; gap:5px; padding:11px 0 0; min-height:7rem; }
 #lead-map .lm-note h3 { font-size:1.25rem; font-weight:670; color:var(--ink); }
-#lead-map .lm-question { font-size:1.06rem; }
 .lm-note p { color:var(--muted); line-height:1.43; }
 .lm-note .lm-caution { font-size:.85rem; }
-.lm-note .lm-text { min-height:36px; font-size:.9rem; }
 .lm-selection:has(.lm-select-row) { flex-wrap:nowrap; }
 .lm-select-row { display:flex; align-items:center; min-width:0; gap:6px; }
 .lm-select-row label,.lm-select-row select {

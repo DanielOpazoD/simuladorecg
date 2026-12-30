@@ -5,17 +5,17 @@ En **Ritmo sinusal**, pulsa **Explorar**. El cursor empieza en el QRS del modelo
 ## Un recorrido de un minuto
 
 1. En **Caso**, elige **V1** y pulsa **Comparar**. La segunda curva corresponde a V6. Identifica el sentido de cada deflexión desde su propia línea de base. Mueve el cursor sobre la banda que señala el QRS. Cambia cualquiera de las derivaciones con los selectores.
-2. Pulsa **Ponlo a prueba**. La pregunta compara los máximos o mínimos de todo el QRS sombreado. Esos extremos pueden darse en instantes distintos. La lectura del cursor, en cambio, corresponde a dos muestras simultáneas. En un registro con artefactos u otra limitación de referencia se omite la pregunta de amplitud.
-3. Desactiva **Comparar** y elige **ST–T**. En **Válvulas**, observa el ciclo mecánico de referencia. La posición de las válvulas no se mide en el ECG. Vuelve a **Corte** y arrastra para girar la anatomía.
+2. Pulsa **QRS**. Compara las áreas por encima y por debajo de la línea de base. Bajo el par, sigue el cambio de forma de V1 a V6. **Eje en II** abre dos ejemplos independientes. **Este caso** recupera el par elegido. Pulsa **Volver** para regresar al cursor.
+3. Desactiva **Comparar** y elige **Opciones → ST–T**. En **Válvulas**, observa el ciclo mecánico de referencia. La posición de las válvulas no se mide en el ECG. Vuelve a **Corte** y arrastra para girar la anatomía.
 4. En **Einthoven**, compara I, II y III. Pasa a **Eje QRS** y mueve el cursor para distinguir el vector instantáneo de la referencia media. En **Precordiales**, alterna V1, V3 y V6. Una miniatura ajena al mapa seleccionado vuelve a **Corazón**.
 
 ## Controles y acceso directo
 
-- La reproducción recorre el fragmento una vez. Puedes elegir de ⅛× a 1×, pausar, arrastrar el trazado o usar las flechas en el control de tiempo. El cero corresponde al inicio del QRS del modelo. Los botones de fase llevan a muestras representativas, sin identificar por sí mismos picos de ondas. La flecha circular vuelve al resumen y a los ejercicios de cada mapa.
+- La reproducción recorre el fragmento una vez. Puedes elegir de ⅛× a 1×, pausar, arrastrar el trazado o usar las flechas en el control de tiempo. El cero corresponde al inicio del QRS del modelo. Los botones de fase llevan a muestras representativas, sin identificar por sí mismos picos de ondas. La flecha circular vuelve al resumen del mapa.
 - Pulsa una derivación del papel para abrir la lupa. Su brújula abre el explorador en esa derivación. Cuando el cursor de la lupa es visible, se busca su instante en un latido apto. Si queda fuera del fragmento, se indica. Los límites automáticos de la lupa y los eventos del modelo tienen procedencias distintas.
 - Desde **Qué observar**, selecciona la progresión de R precordial y pulsa **Explorar** para ver V1 junto a V6. Si eliges el hallazgo de P en II y aVR se abre el tramo previo al QRS.
 - Para abrir la vista al entrar usa la ruta `/?explorar=II` o `/?explorar=V1&comparar=V6`. Los parámetros solo eligen la vista inicial y aceptan derivaciones convencionales. No cambian el caso, la adquisición ni la señal. Sin parámetros, el inicio sigue siendo el papel.
-- La escena requiere WebGL 2. Durante la carga se puede usar la superficie de ECG Lab. El icono de trazado junto a **Válvulas** permite conservar ese esquema ligero. En el corte de MQ1995 usa Q y E para girar y el botón de centrado para restaurar la orientación. En el esquema se gira con las flechas. Si falla WebGL se conservan el ECG, las preguntas y los mapas.
+- La escena requiere WebGL 2. Durante la carga se puede usar la superficie de ECG Lab. El icono de trazado junto a **Válvulas** permite conservar ese esquema ligero. En el corte de MQ1995 usa Q y E para girar y el botón de centrado para restaurar la orientación. En el esquema se gira con las flechas. Si falla WebGL se conservan el ECG, la comparación y los mapas.
 - Con movimiento reducido siguen disponibles el cursor manual y los saltos de fase. Durante una práctica, Explorar se habilita después de responder. Escape desde el atlas vuelve al caso y desde el caso cierra la vista.
 
 ## Qué se enlaza
@@ -30,7 +30,7 @@ El fragmento procede del registro sintético del caso. Se usa un complejo comple
 
 El triángulo ilustra la identidad II = I + III. En reposo las barras proyectan un vector unitario. Al recorrer la señal se muestran voltajes en mV. La rueda estima la dirección frontal instantánea con X = I e Y = (2 II − I) / √3. La longitud se normaliza al máximo del fragmento. Se oculta el ángulo por debajo del mayor de 0,015 mV y el 3,5 % del máximo para reducir oscilaciones cercanas a cero. Es un criterio de visualización.
 
-La rueda toma el eje medio del modelo y contempla la inversión de los brazos. El sector de −30° a +90° refleja una convención para adultos. Las preguntas se refieren al ángulo redondeado visible. El corte torácico proyecta varios niveles sobre un solo plano visto desde los pies. El tamaño del marcador representa la magnitud del voltaje, y el trazado permite ver su signo.
+La rueda toma el eje medio del modelo y contempla la inversión de los brazos. El sector de −30° a +90° refleja una convención para adultos. El corte torácico proyecta varios niveles sobre un solo plano visto desde los pies. El tamaño del marcador representa la magnitud del voltaje, y el trazado permite ver su signo.
 
 La [superficie anatómica de Rodero y colaboradores](../public/anatomy/README.md) corresponde a una forma media sana. La animación ilustra tiempos del modelo. En ciclos sinusales simples, el amarillo marca el frente de activación y el verde la zona activada. La deformación usa el reloj del eco docente. Fuera de ese dominio, el color indica la fase global sin representar conducción regional ni contracción. En fibrilación ventricular o asistolia se omiten el ciclo y el eje. La simulación carece de validación clínica. No permite inferir la propagación real ni la mecánica de un paciente.
 

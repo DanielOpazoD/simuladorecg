@@ -144,10 +144,12 @@ async function scene(){
     const {first,qrs,at}=await samples(p,trace);
     await f.waitForFunction(()=>window.__ecg.st.lead==="V1");
     await capture(p,"Comparar");
-    await p.click("[data-lm-test]");
-    await p.click("[data-lm-answer='0']");
-    assert.match(await p.locator(".lm-response").innerText(),/V1.*V6/);
-    await p.click("[data-lm-return]");
+    const saved = await p.locator("#lm-time").inputValue();
+    await p.click("[data-lm-qrs]");
+    assert.deepEqual(await p.locator(".qv-picks select").evaluateAll(nodes=>nodes.map(el=>el.value)),["V1","V6"]);
+    await p.click("[data-qv=back]");
+    assert.equal(await p.locator("#lm-time").inputValue(),saved);
+    assert.equal(await (await v.elementHandle()).contentFrame(),f);
     const anchors=[[qrs.time-qrs.pr,48],[qrs.time,220],[qrs.time+qrs.qrs,306],[qrs.time+qrs.qt,592]];
     for(const [seconds,ms] of anchors){
       const index=at(seconds)-first;
@@ -158,6 +160,7 @@ async function scene(){
       events.push({index,mqMs:ms});
     }
     await p.click("[data-lm-compare]");
+    await p.click("[data-lm-options]");
     await p.click("[data-layer=valvole]");
     await f.waitForFunction(()=>window.__ecg.st.mode==="valvole" && window.__ecg.st.t===592);
     await p.click("[data-lm-phase]:last-child");

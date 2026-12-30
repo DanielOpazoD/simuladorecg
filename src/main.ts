@@ -12,6 +12,7 @@ import { motionFromQuery } from "./ui/wall-motion";
 import { coronaryPlan, coronaryCase } from "./ui/coronary-case";
 import { echoPlane } from "./ui/echo-planes";
 import { leadMapData } from "./ui/lead-map-data";
+import { showQrs } from "./ui/qrs-visual";
 import { openLeadMap } from "./ui/lead-map";
 import { mountLeadExplorer, type LensMode } from "./ui/lead-explorer";
 import { presetTitle } from "./presets/nomenclature";
@@ -319,8 +320,11 @@ function renderDescription() {
   source.hidden = !source.textContent;
   const map = !quiz && description ? studyMap() : null;
   const pair = map?.info;
-  prompt.hidden = !pair;
-  $("#case-prompt span").textContent = pair ? `${pair.focus === "t" ? "Onda T" : pair.focus === "qrs" ? "QRS" : "ST"} · Ver ${pair.pair[0]} y ${pair.pair[1]} juntas` : "";
+  const axisExample = !pair && !quiz && !!description && session.canExport && !c.artifacts.reversed &&
+    ["sinus","lafb","lpfb","bifascicular"].includes(preset?.id ?? "");
+  prompt.hidden = !pair && !axisExample;
+  prompt.dataset.action = axisExample ? "axis-example" : "compare-leads";
+  $("#case-prompt span").textContent = pair ? `${pair.focus === "t" ? "Onda T" : pair.focus === "qrs" ? "QRS" : "ST"} · Ver ${pair.pair[0]} y ${pair.pair[1]} juntas` : axisExample ? "Ver el eje en II" : "";
   const education = $("#reading-education");
   const plan = !c.artifacts.reversed && description ? coronaryPlan(c) : null;
   education.textContent = feedback ?? (plan ? plan.context : detail?.text) ?? "";
@@ -566,7 +570,7 @@ function syncTraceTools() {
 /** Both normal generation and a validated alternative publish the same worker bytes. */
 // Direct teaching links choose a reading view once, without editing the
 // physiological case or the encoded case hash.
-let firstReading = !initialError && entryQuery.has("explorar");
+let firstReading = !initialError && (entryQuery.has("explorar") || entryQuery.has("qrs"));
 function publishSignal(next: Signal, measured: Measurement, requestId: number, candidate?: ECGCase) {
     if (!candidate && !session.isCurrentRequest(requestId)) return;
     const audited = auditMeasurement(next, measured);
@@ -603,7 +607,10 @@ function publishSignal(next: Signal, measured: Measurement, requestId: number, c
       firstReading = false;
       const lead = LEADS.find(key=>key===entryQuery.get("explorar"));
       const pair = LEADS.find(key=>key===entryQuery.get("comparar"));
-      if (lead && !$<HTMLDialogElement>("#dialog").open) exploreBeat({lead,pair,echo:echoFromQuery(entryQuery.get("eco")),example:motionFromQuery(entryQuery.get("movimiento"))});
+      const qrs = entryQuery.get("qrs");
+      const qrsLead = LEADS.find(key=>key===qrs);
+      if ((qrs==="eje" || qrsLead) && !$<HTMLDialogElement>("#dialog").open) openQrs(qrs==="eje",qrsLead,pair);
+      else if (lead && !$<HTMLDialogElement>("#dialog").open) exploreBeat({lead,pair,echo:echoFromQuery(entryQuery.get("eco")),example:motionFromQuery(entryQuery.get("movimiento"))});
     }
 }
 const controller = new SignalController(
@@ -819,6 +826,11 @@ function syncReadingAids() {
   }
   document.querySelectorAll<HTMLButtonElement>("[data-finding]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.finding === activeFinding)));
   return boxes;
+}
+function openQrs(example:boolean, lead?:Lead, peer?:Lead) {
+  if (!session.canExport || !session.signal || (quiz && !quiz.answer)) return;
+  const data=leadMapData(c,session.signal,session.measurement,session.selectedBeat);
+  showQrs({data,title:$("#case-title").textContent ?? "",cabrera:c.view.cabrera,example,lead,peer});
 }
 function exploreBeat(entry: Parameters<typeof openLeadMap>[5] = {}) {
   if (!session.canExport || !session.signal || (quiz && !quiz.answer)) return;
@@ -1269,6 +1281,7 @@ const ACTIONS: Record<string, (target: HTMLElement) => void | Promise<void>> = {
   },
   "review-map": () => { if (quiz?.answer) exploreBeat(echoEntry() ?? {lead:studyLead()}); },
   "jump-lead": () => jumpToLead(jumpLead()),
+  "axis-example": () => openQrs(true),
   "compare-leads": () => {
     if (quiz) return;
     const map = studyMap();

@@ -13,6 +13,8 @@
 
 ### Leer
 
+En **Ritmo sinusal**, pulsa **Ver el eje en II**. Compara la R y la S de los dos ejemplos. Alterna **QRS ampliado** y **Latido completo**. Al desplegar **Ver I y aVF en los mismos ejemplos** puedes confirmar en qué cuadrante se encuentran ambos ejes.
+
 En la columna de casos, vuelve al índice para cambiar de familia o busca directamente por nombre. En pantallas pequeñas usa **Casos** junto al título. Los botones de hallazgo se refieren a tramos del registro mostrado. Las marcas son ayudas didácticas.
 
 En la oclusión de la descendente anterior, **Ver V3 y III juntas** abre las dos derivaciones con el mismo cursor y la escala de la ampliación. El par y la fase inicial dependen del ejemplo. **Comparar casos** abre dos ECG independientes.
@@ -25,6 +27,8 @@ La calibración indica si las columnas corresponden a instantes distintos (**Sec
 - En las pantallas de hasta 376 px con tamaño de letra predeterminado, el zoom está dentro de **Vista**. **Lectura detallada** conserva la explicación extensa y la ficha de los casos que la tienen. **Más opciones** contiene información y fuentes, guardado, exportación y tema.
 
 ### Explorar
+
+En **QRS**, selecciona dos derivaciones del caso actual. Compara las formas a igual escala. En las derivaciones de los miembros, la flecha gris señala el polo positivo de cada una. En las precordiales, la fila inferior recorre V1 a V6. [Ver criterios y límites](qrs-visual.md). **Volver** recupera el mapa en el mismo instante.
 
 Abre el corazón desde la cabecera o entra al eco desde la guía de un caso focal compatible. El acceso directo selecciona la derivación inicial, el plano preferente y la sístole del ejemplo de hipocinesia. El reloj procede del registro del caso. El selector **Plano** permite elegir entre cuatro cortes. El selector **Movimiento** cambia el ejemplo regional. En la barra de arrastre, **Plano** desplaza el corte y **Girar** cambia la cámara. La barra junto al botón de reproducción recorre el tiempo. Una pared fuera de plano no se puede evaluar en ese corte.
 

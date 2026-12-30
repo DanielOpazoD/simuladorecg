@@ -1,5 +1,7 @@
 # Dos derivaciones del mismo latido
 
+Desde la versión 1.16, **Explorar → QRS** muestra las áreas de ambas derivaciones. El ejercicio de máximos descrito abajo queda como antecedente y prueba de las funciones de comparación. La [guía del QRS](qrs-visual.md) describe la interfaz actual.
+
 ## Ficha previa al cambio
 
 1. **Aprendizaje.** Comparar dos curvas por separado invita a enfrentar instantes distintos o a confundir un valor del cursor con la polaridad de todo el QRS. La actividad distingue la lectura puntual y las excursiones del complejo.

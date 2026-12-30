@@ -4,7 +4,7 @@ import { esc, icon, options } from "./helpers";
 import { openDialog } from "./dialog";
 import { leadMapData, LIMB_ANGLES, type LimbLead } from "./lead-map-data";
 import { animateVector, moveCursor, degrees, BIPOLAR, stripHtml, mountReel, triangleSvg, wheelSvg, type Bipolar } from "./lead-map-figures";
-import { mapCaption, mapLesson, type Challenge, type MapView } from "./lead-map-lesson";
+import { mapCaption, mapLesson, type MapView } from "./lead-map-lesson";
 import { thoraxSvg } from "./lead-map-thorax";
 
 import type { EchoView } from "./teaching-echo";
@@ -20,6 +20,7 @@ import { pairLesson, suggestedPeer } from "./lead-map-pair";
 import { mountPlayer } from "./lead-map-player";
 import { mountHeart } from "./lead-map-heart";
 import { leadMotion, type MotionFrame } from "./lead-map-motion";
+import { showQrs } from "./qrs-visual";
 import { mountStudyAtlas, sourceToggle } from "./lead-map-atlas";
 
 type View = MapView | "heart";
@@ -30,16 +31,6 @@ const views: Record<View, { label: string; symbol: string; leads: readonly Lead[
   chest: { label: "Precordiales", symbol: "pulse", leads: PRECORDIAL_LEADS },
 };
 const ids = Object.keys(views) as View[];
-
-function challengeHtml(card: Challenge, answer?: number) {
-  const solved = answer === card.correct;
-  const response = answer === undefined ? "" : solved ? "Correcto. " : "Revisa la respuesta. ";
-  return `<h3 tabindex="-1" class="lm-question">${card.prompt}</h3>
-    ${answer === undefined ? `<div class="lm-answers">${card.options.map((option, i) =>
-      `<button type="button" data-lm-answer="${i}">${option}</button>`).join("")}</div>`
-      : `<p tabindex="-1" class="lm-response"><strong>${response}</strong>${card.why}</p>`}
-    <button type="button" data-lm-return class="lm-text">${icon("chevron")}Volver a la explicación</button>`;
-}
 
 /** One snapshot of the current case. Navigating the map never edits the
  * generator, case, paper magnification, active calipers or answer state. */
@@ -61,8 +52,6 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   let peer: Lead | undefined;
   syncLead(entry.lead ?? territory?.info.pair[0] ?? "II");
   peer = data.strip && entry.pair !== selected.heart ? entry.pair : undefined;
-  let challenge: Challenge | null = null;
-  let asking = false;
   const firstTab=echo?"echo":view;
   const tabBar = Object.entries(tabs).map(([id,tab]) => `<button type="button" role="tab" id="lm-tab-${id}" data-lm-view="${id}"
     aria-controls="lm-panel" tabindex="${id === firstTab ? 0 : -1}" aria-selected="${id === firstTab}">
@@ -70,7 +59,8 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   openDialog(`${icon("compass")}${territory ? "Mapa coronario" : clock ? "Explorar el ritmo" : "Explorar el latido"}`,
     `<section id="lead-map"><div class="lm-nav">
       <div class="lm-tabs" role="tablist" id="lm-tabs" aria-label="Vistas del latido">${tabBar}</div>
-      <button type="button" data-lm-maps aria-controls="lm-tabs" aria-expanded="false">Otros mapas ${icon("chevron")}</button>
+      <button type="button" data-lm-qrs title="Ver el QRS en las doce derivaciones">${icon("pulse")}QRS</button>
+      <button type="button" data-lm-maps aria-controls="lm-tabs" aria-expanded="false" aria-label="Otros mapas"><span>Otros </span>mapas ${icon("chevron")}</button>
       <button type="button" data-lm-options aria-expanded="false" aria-controls="lm-panel" aria-label="Opciones" title="Ampliación, capas, fases y velocidades">${icon("settings")}<span>Opciones</span></button>
     </div>
     <div role="tabpanel" id="lm-panel" aria-labelledby="lm-tab-heart">
@@ -133,7 +123,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   const scene = link && mountScene(anatomy,link,() => {
     if (view !== "heart") return;
     heartCaption();
-    if (!asking) lastPhase = "";
+    lastPhase = "";
     paint(player?.current ?? null);
   },territory?.initial);
   const coronary = territory && data.strip && clock && mountCoronary(map,territory,data.strip,clock,i=>player?.seek(i),next=>{
@@ -150,7 +140,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     return { lead: selected[view], view };
   },() => {
     if (view === "heart") heartCaption();
-    if (!asking) lastPhase = "";
+    lastPhase = "";
     paint(player?.current ?? null);
   });
   const mv = (x:number) => (Math.abs(x) < .005 ? 0 : x).toFixed(2).replace(".",",").replace("-","−");
@@ -197,13 +187,12 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       heading = "Punto J del modelo";
       guide = "Aquí termina el QRS y empieza el segmento ST. Compara su nivel con la línea de referencia previa al QRS.";
     }
-    challenge = !frame ? lesson?.challenge ?? null : null;
     const pair = view === "heart" && peer && data.strip ?
       pairLesson(data.strip,lead,peer,frame?.index ?? -1) : null;
     if (pair) {
-      ({heading,guide,challenge} = pair);
-      // Avoid replacing a focused test button or announcing every sample.
-      if (note.hasAttribute("data-pair") && !asking) {
+      ({heading,guide} = pair);
+      // Update a moving cursor without replacing the live region on every sample.
+      if (note.hasAttribute("data-pair")) {
         const title = note.querySelector("h3")!, text = note.querySelector("p")!;
         if (title.textContent !== heading) title.textContent = heading;
         if (text.textContent !== guide) text.textContent = guide;
@@ -211,8 +200,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
       }
     }
     note.toggleAttribute("data-pair", !!pair);
-    const extra = challenge ? `<button type="button" class="lm-text" data-lm-test>Ponlo a prueba${icon("chevron")}</button>` : "";
-    note.innerHTML = `<h3>${heading}</h3><p>${guide}</p>${warning ? `<p class="lm-caution">${esc(warning)}</p>` : ""}${extra}`;
+    note.innerHTML = `<h3>${heading}</h3><p>${guide}</p>${warning ? `<p class="lm-caution">${esc(warning)}</p>` : ""}`;
     get("#lm-live").textContent = `Derivación ${lead}. ${peer && pair ? "Comparada con "+peer : heading}. ${warning}`;
   }
 
@@ -237,7 +225,7 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     reel?.move(frame);
     const phase = frame ? [frame.message,frame.atrial > 0,frame.index === data.strip?.qrsEnd].join("/") : "summary";
     if (coronary && view === "heart") coronary.reflect(frame);
-    else if (!asking && (phase !== lastPhase || other)) {
+    else if (phase !== lastPhase || other) {
       lastPhase = phase;
       explain(frame);
     }
@@ -277,7 +265,6 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   function setStrip() {
     const lead = selected[view];
     const other = view === "heart" ? peer : undefined;
-    asking = false;
     note.removeAttribute("data-pair");
     warning = [data.caution, c.view.cabrera && (lead === "aVR" || other === "aVR")
       ? "Aquí se muestra aVR convencional. En el papel de Cabrera aparece invertida (−aVR)." : null].filter(Boolean).join(" ");
@@ -394,6 +381,13 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
   });
   map.addEventListener("click", e => {
     const target = e.target as Element;
+    const qrs = target.closest<HTMLButtonElement>("[data-lm-qrs]");
+    if (qrs) {
+      player?.pause();
+      rhythm?.pause();
+      showQrs({ data, title, lead:selected[view], peer:view === "heart" ? peer : undefined, cabrera:c.view.cabrera },qrs);
+      return;
+    }
     const toggle = target.closest<HTMLButtonElement>("[data-rh-view]");
     if (toggle) {
       const choice = toggle.dataset.rhView;
@@ -433,19 +427,6 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     }
     const point = target.closest("[data-map-lead]");
     if (point) return choose(point, point.matches(":focus-visible") || !e.detail);
-    if (target.closest("[data-lm-return]")) {
-      render();
-      panel.querySelector<HTMLElement>("[data-lm-test]")?.focus();
-      return;
-    }
-    const button = target.closest<HTMLButtonElement>("[data-lm-test],[data-lm-answer]");
-    if (!button || !challenge) return;
-    asking = true;
-    const question = challenge;
-    const answer = button.dataset.lmAnswer;
-    player?.pause();
-    note.innerHTML = challengeHtml(question,answer === undefined ? undefined : Number(answer));
-    note.querySelector<HTMLElement>(answer === undefined ? ".lm-question" : ".lm-response")!.focus();
   });
   render();
   if (player && data.strip && motion) {
@@ -456,6 +437,6 @@ export function openLeadMap(c: ECGCase, signal: Signal, measurement: Measurement
     player.seek(requested >= 0 && requested < motion.frames.length ? requested : target);
   }
   dialog.scrollTop = 0;
-  // Drop both hidden answers and the captured signal on dismissal.
+  // Drop the captured signal on dismissal.
   dialog.addEventListener("close", () => { disposeAtlas(); scene?.dispose(); rhythm?.dispose(); player?.dispose(); heart.dispose(); map.remove(); }, { once:true });
 }

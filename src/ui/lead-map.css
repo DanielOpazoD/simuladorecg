@@ -70,15 +70,15 @@ dialog:has(#lead-map) .dialog-head .icon-button svg { width:23px; height:23px; }
 }
 .lm-selection { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; }
 #lead-map h3 { margin:0; font-size:1.2rem; font-weight:650; line-height:1.32; letter-spacing:-.024em; }
-.lm-choices, .lm-answers { display:flex; gap:4px; flex-wrap:wrap; }
-.lm-choices button, .lm-answers button {
+.lm-choices { display:flex; gap:4px; flex-wrap:wrap; }
+.lm-choices button {
   min-width:44px; min-height:44px; padding:6px; font-size:.9rem; font-weight:550; position:relative;
   isolation:isolate; background:transparent; border-radius:var(--control-radius);
 }
-.lm-choices button::before, .lm-answers button::before {
+.lm-choices button::before {
   content:""; position:absolute; inset:4px 0; z-index:-1; border:1px solid var(--line); border-radius:7px;
 }
-.lm-choices button:hover::before, .lm-answers button:hover::before { border-color:var(--accent); background:var(--soft); }
+.lm-choices button:hover::before { border-color:var(--accent); background:var(--soft); }
 .lm-choices button[aria-pressed=true] { color:var(--on-accent); }
 .lm-choices button[aria-pressed=true]::before { border-color:var(--accent); background:var(--accent); }
 .lm-wave { display:block; width:100%; outline:1px solid var(--lm-grid); outline-offset:-1px; }
@@ -86,15 +86,9 @@ dialog:has(#lead-map) .dialog-head .icon-button svg { width:23px; height:23px; }
 .lm-trace figcaption span:first-child::before { content:""; display:inline-block; width:14px; height:14px; background:var(--lm-mint); }
 .lm-note { display:flex; flex-direction:column; align-items:flex-start; gap:8px; border-top:1px solid var(--line); padding-top:12px; flex:1; min-height:9.3rem; }
 #lead-map .lm-note h3 { color:var(--accent); }
-#lead-map .lm-note .lm-question { font-size:1rem; color:var(--ink); }
 .lm-note p, .lm-empty { font-size:1rem; line-height:1.48; text-wrap:pretty; }
 .lm-empty { padding-block:30px; color:var(--muted); }
 .lm-note .lm-caution { font-size:.875rem; color:var(--muted); }
-.lm-text { display:flex; align-items:center; gap:6px; padding:5px 0; min-height:44px; margin-top:auto; align-self:flex-end; background:transparent; font-weight:650; color:var(--accent); }
-.lm-text:hover { text-decoration:underline; text-underline-offset:4px; }
-.lm-text[data-lm-return] svg { transform:rotate(180deg); }
-.lm-answers button { padding-inline:14px; }
-.lm-response strong { color:var(--accent); }
 
 @media(max-width:60rem) {
   #lm-panel { grid-template-columns:43% minmax(0,1fr); }
@@ -122,7 +116,6 @@ dialog:has(#lead-map) .dialog-head .icon-button svg { width:23px; height:23px; }
   .lm-trace figcaption { margin-top:6px; }
   .lm-note { padding-top:10px; gap:6px; min-height:auto; }
   .lm-note p { font-size:.9375rem; }
-  .lm-text { font-size:.9375rem; }
 }
 @media(max-width:340px) {
   .topbar { padding-inline:6px; }
