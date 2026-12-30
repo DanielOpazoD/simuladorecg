@@ -1,3 +1,4 @@
+import { reveal } from "./support/study-controls.mjs";
 /** Returning to the exact reading position after a note, against the built application, including a deliberate scroll-drift control. */
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -13,7 +14,7 @@ const reference=p=>p.getByRole('button',{name:'Referencia del ST',exact:true});
 // Closing is asynchronous: the close event is a later task and the focus return a microtask after it; compare only once settled.
 const armClose=p=>p.evaluate(()=>{const d=document.querySelector('#dialog');window.__dialogClose={fired:false,done:new Promise(r=>d.addEventListener('close',()=>{window.__dialogClose.fired=true;queueMicrotask(()=>requestAnimationFrame(()=>r()));},{once:true}))};});
 async function settleClose(p,action){await armClose(p);await action();const hiddenFirst=await p.evaluate(()=>!document.querySelector('#dialog').open&&!window.__dialogClose.fired);await p.evaluate(()=>window.__dialogClose.done);await p.locator('#dialog').waitFor({state:'hidden'});return hiddenFirst;}
-async function fresh(viewport){const page=active=await browser.newPage({viewport,reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await ready(page);await page.evaluate(()=>document.fonts.ready);return page;}
+async function fresh(viewport){const page=active=await browser.newPage({viewport,reducedMotion:'reduce'});page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await ready(page);await page.evaluate(()=>document.fonts.ready);await reveal(page,'.reading-more');return page;}
 async function openNote(page){const r=reference(page);await r.scrollIntoViewIfNeeded();const before=await geometry(page);await r.click();await page.locator('#dialog').waitFor({state:'visible'});assert.match(await page.locator('#dialog').innerText(),/V2–V3/);return before;}
 // Negative control, not a product behaviour: the page drifts 1px while the modal is open and the geometry is unchanged.
 const drift=p=>p.evaluate(()=>{const y=scrollY;scrollBy(0,y>0?-1:1);return scrollY-y;});

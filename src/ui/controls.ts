@@ -55,7 +55,7 @@ export function quickAdjustmentControls(c: ECGCase): (QuickNumberControl | Quick
   return [
     number('hr', rateLabel[state.baseRateLabel] ?? 'FC', state.baseRateLabel, 20, 250, 1, 'lpm', state.baseRateDisabled),
     number('pr', 'PR', 'Intervalo PR', 80, 400, 1, 'ms', state.prDisabled),
-    number('axis', 'Eje QRS', 'Eje QRS solicitado', -180, 180, 1, '°', state.qrsAxisDisabled),
+    number('axis', 'Eje objetivo', 'Eje QRS solicitado', -180, 180, 1, '°', state.qrsAxisDisabled),
     number('qrs', historicalEscape ? 'QRS escape' : 'QRS', historicalEscape ? 'Duración QRS del escape' : 'Duración QRS', regional.active ? regional.minimumQrsMs : 60, 240, 1, 'ms', state.noOrganizedBeats || learnedVentricularOnly),
     {kind: 'select', key: 'conduction', label: 'Conducción', accessibleLabel: 'Conducción intraventricular',
       value: c.conduction, disabled: state.conductionDisabled, options: [

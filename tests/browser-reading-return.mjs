@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 /** Native UI journey with raw worker and rendered-pixel identity controls. */
 import assert from 'node:assert/strict';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
@@ -12,7 +13,7 @@ const browser=await chromium.launch(),results=[],errors=[];let failure,active;
 const position=page=>page.evaluate(()=>({x:scrollX,y:scrollY,left:document.querySelector('#canvas-wrap').scrollLeft,top:document.querySelector('#canvas-wrap').scrollTop,zoom:document.querySelector('[data-action=zoom-reset]').textContent}));
 const paperBounds=page=>page.locator('#canvas-wrap').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};});
 async function exportPng(page,name){
- await page.locator('[data-action=export]').click();const download=page.waitForEvent('download');await page.locator('[data-action=png]').click();
+ await chooseTool(page,'export');const download=page.waitForEvent('download');await page.locator('[data-action=png]').click();
  const path=resolve(out,name);await(await download).saveAs(path);await page.locator('#dialog [data-action=close-dialog]').click();return hash(await readFile(path));
 }
 try{
@@ -32,34 +33,43 @@ try{
    assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),null,'A new case must retire the previous manual value');
    assert.equal(await page.locator('.reading-focus-box').count(),0);
    assert.equal(await page.locator('[data-action=zoom-reset]').innerText(),'175 %','Zoom is a reading preference');
-   if(await page.locator('[data-action=automatic]').getAttribute('aria-pressed')!=='true')await page.locator('[data-action=automatic]').click();
+   if(await page.locator('[data-action=automatic]').getAttribute('aria-pressed')!=='true')await chooseTool(page,'automatic');
    const automatic=await page.locator('#automatic-overlay').innerHTML();
    // Move to a lower lead: closing the lens must preserve both scrollports and focus.
    const opener=page.locator('[data-reading-segment="11"]');await opener.scrollIntoViewIfNeeded();
-   const beforeLens=await position(page);await opener.click();await page.keyboard.press('Escape');
+   // With the sticky toolbar over a short landscape viewport, Playwright
+   // may scroll again while targeting the segment. Record at activation.
+   await opener.evaluate(el=>el.addEventListener('click',()=>{
+    const wrap=document.querySelector('#canvas-wrap');
+    window.beforeLens={x:scrollX,y:scrollY,left:wrap.scrollLeft,top:wrap.scrollTop,zoom:document.querySelector('[data-action=zoom-reset]').textContent};
+   },{once:true,capture:true}));
+   await opener.click();await page.locator('#lead-explorer').waitFor();
+   const beforeLens=await page.evaluate(()=>window.beforeLens);
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>document.activeElement?.dataset.readingSegment==='11');
    assert.deepEqual(await position(page),beforeLens);assert.equal(await opener.evaluate(e=>e===document.activeElement),true);
    assert.equal(await page.locator('#automatic-overlay').innerHTML(),automatic);
-   await page.locator('[data-action=caliper]').click();
+   await chooseTool(page,'caliper');
    // First activation in a new case must not recover the previous case's 322 ms.
    assert.notEqual(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
    await page.locator('#caliper-endpoint').selectOption('1');await page.locator('#caliper-time').fill('137');await page.locator('#caliper-time').press('Tab');
    await page.locator('#caliper-endpoint').selectOption('2');await page.locator('#caliper-time').fill('459');await page.locator('#caliper-time').press('Tab');
    assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
-   await page.locator('[data-action=caliper]').scrollIntoViewIfNeeded();
+   await page.locator('.measurements summary').scrollIntoViewIfNeeded();
    const measured=await page.locator('#ecg').evaluate(e=>e.toDataURL()),beforeHide=await position(page);
-   await page.locator('[data-action=caliper]').click();assert.equal(await page.locator('[data-action=caliper]').getAttribute('aria-label'),'Mostrar medición');
+   await chooseTool(page,'caliper');assert.equal(await page.locator('[data-action=caliper]').getAttribute('aria-label'),'Mostrar medición');
    assert.deepEqual(await position(page),beforeHide,'Hiding must preserve both scrollports immediately');
-   const toolBox=await page.locator('[data-action=caliper]').boundingBox();
+   const toolBox=await page.locator('.measurements summary').boundingBox();
    assert(toolBox.y>=0&&toolBox.y+toolBox.height<=viewport.height,'The sticky control must remain fully reachable after fields collapse');
    assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),null);
    assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),plain,'Hidden calibres must leave the original pixels intact');
-   await page.locator('[data-action=caliper]').click();assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
+   await chooseTool(page,'caliper');assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
    assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),measured);assert.deepEqual(await position(page),beforeHide);
    await page.locator('[data-action=compare]').scrollIntoViewIfNeeded();const beforeCompare=await position(page);
    await page.locator('[data-action=compare]').click();await page.locator('#comparison-reference-sheet[aria-busy=false]').waitFor();await page.keyboard.press('Escape');
    assert.deepEqual(await position(page),beforeCompare);assert.equal(await page.locator('[data-action=compare]').evaluate(e=>e===document.activeElement),true);
    assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),'322');assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),measured);
-   await page.locator('[data-action=caliper]').click();
+   await chooseTool(page,'caliper');
    // Start at the bottom of the zoomed paper; the first highlighted area is above it.
    await page.locator('#canvas-wrap').evaluate(e=>e.scrollTop=e.scrollHeight);
    const beforeFinding=await paperBounds(page);
@@ -77,9 +87,9 @@ try{
    assert.equal(await page.locator('.reading-focus-box').count(),0);assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),plain);
    if(initialExport)assert.equal(await exportPng(page,'after.png'),initialExport,'Reading state must not alter PNG export');
    // Clear is deliberately destructive; hiding is reversible.
-   await page.locator('[data-action=caliper]').click();await page.locator('[data-action=clear-caliper]').click();
+   await chooseTool(page,'caliper');await page.locator('[data-action=clear-caliper]').click();
    assert.equal(await page.locator('#measurement-values').getAttribute('data-ms'),null);
-   await page.locator('[data-action=caliper]').click();await page.locator('[data-action=caliper]').click();assert.notEqual(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
+   await chooseTool(page,'caliper');await chooseTool(page,'caliper');assert.notEqual(await page.locator('#measurement-values').getAttribute('data-ms'),'322');
    // Seed a distinct measurement again so the next case tests real invalidation.
    await page.locator('#caliper-endpoint').selectOption('1');await page.locator('#caliper-time').fill('137');await page.locator('#caliper-time').press('Tab');
    await page.locator('#caliper-endpoint').selectOption('2');await page.locator('#caliper-time').fill('459');await page.locator('#caliper-time').press('Tab');

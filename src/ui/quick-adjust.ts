@@ -1,6 +1,6 @@
 import type {ECGCase} from '../engine/types';
 import {quickAdjustmentControls, type QuickNumberControl} from './controls';
-import {esc, options} from './helpers';
+import {esc, icon, options} from './helpers';
 import './quick-adjust.css';
 
 const limits=(f:QuickNumberControl)=>`min="${f.min}" max="${f.max}" step="${f.step}"`;
@@ -9,7 +9,7 @@ const limits=(f:QuickNumberControl)=>`min="${f.min}" max="${f.max}" step="${f.st
 export function quickAdjustHtml(c:ECGCase):string {
   const fields=quickAdjustmentControls(c);
   if(!fields.some(f=>!f.disabled))return '';
-  return `<h2 id="quick-adjust-title">Ajustar ECG</h2><fieldset class="qa-fields"><legend class="sr-only">Parámetros del caso</legend>${fields.map(f=>{
+  return `<div class="qa-head"><h2 id="quick-adjust-title">Ajustar ECG</h2><button type="button" data-action="adjust" aria-label="Cerrar ajustes">${icon("close")}</button></div><p class="qa-note">Los valores solicitados pueden diferir del resultado del modelo.</p><fieldset class="qa-fields"><legend class="sr-only">Parámetros del caso</legend>${fields.map(f=>{
     const disabled=f.disabled?' disabled':'',hidden=f.disabled?' hidden':'';
     if(f.kind==='select')return `<div class="qa-field qa-conduction" data-qa-field="${f.key}"${hidden}><label for="qa-conduction">${esc(f.label)}</label><select id="qa-conduction" data-key="conduction" aria-label="${esc(f.accessibleLabel)}"${disabled}>${options(f.options,f.value)}</select></div>`;
     return `<div class="qa-field" data-qa-field="${f.key}"${hidden}><div class="qa-heading"><label for="qa-${f.key}-range">${esc(f.label)}</label><div class="qa-value"><input id="qa-${f.key}-number" type="number" data-quick-number="${f.key}" aria-label="${esc(f.accessibleLabel)}: valor" aria-describedby="qa-${f.key}-unit" ${limits(f)} value="${f.value}" inputmode="${f.key==='axis'?'text':'numeric'}" required${disabled}/><span id="qa-${f.key}-unit">${esc(f.unit)}</span></div></div><input id="qa-${f.key}-range" type="range" data-key="${f.key}" aria-label="${esc(f.accessibleLabel)}" aria-valuetext="${f.value} ${esc(f.unit)}" ${limits(f)} value="${f.value}"${disabled}/></div>`;

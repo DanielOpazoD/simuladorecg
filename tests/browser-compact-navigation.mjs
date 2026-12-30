@@ -1,3 +1,4 @@
+import { chooseTool } from "./support/study-controls.mjs";
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -35,6 +36,8 @@ try{
   await page.goto(url);await page.locator('#signal-loading').waitFor({state:'hidden'});
   assert.match(await page.title(),/ECG Lab/);assert.equal(await page.locator('vite-error-overlay').count(),0);
   if(view.zoom)await page.addStyleTag({content:'html{font-size:200%!important}'});
+  await page.evaluate(()=>document.fonts.ready);
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,150)));
   const skipCanvas=await page.locator('#ecg').evaluate(e=>e.toDataURL()),skipReplies=await workerReplies(page);
   for(let attempt=0;attempt<2;attempt++){
    assert.equal(await page.locator('#adjust,#inspector,#exploration-context').count(),0);
@@ -45,6 +48,11 @@ try{
    await page.locator('a[href="#case-title"]').focus();await page.keyboard.press('Enter');
    assert.equal(await page.locator('#case-title').evaluate(e=>e===document.activeElement),true);
   }
+  // A wide editor refits the paper. Restore the starting layout before
+  // comparing the original canvas, then verify that no signal was requested.
+  await page.locator('#quick-adjust [data-action=adjust]').click();
+  await page.locator('#quick-adjust').waitFor({state:'hidden'});
+  await page.waitForFunction(expected=>document.querySelector('#ecg').toDataURL()===expected,skipCanvas);
   assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),skipCanvas);
   assert.equal(await workerReplies(page),skipReplies,'Skip navigation must not generate a signal');
   await catalog();
@@ -154,10 +162,10 @@ try{
   assert.equal(await index.locator('[aria-pressed=true]').evaluate(e=>e===document.activeElement),true);
   assert.equal(await workerReplies(page),afterSelection,'Returning and clearing search must not regenerate a case');
   if(await page.locator('#catalog').evaluate(e=>e.classList.contains('open')))await page.locator('[data-action=close-catalog]').click();
-  await page.locator('[data-action=about]').click();
+  await chooseTool(page,'about');
   if(!view.zoom)await fits('#dialog');
   assert.equal(await page.locator('.information-section[open]').count(),0);await closeDialog();
-  await page.locator('[data-action=export]').click();
+  await chooseTool(page,'export');
   if(!view.zoom)await fits('#dialog');
   assert.equal(await page.locator('.local-case-storage').evaluate(e=>e.open),false);
   await page.locator('.local-case-storage > summary').click();await page.locator('#save-name').fill('Ensayo de navegación');

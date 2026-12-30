@@ -1,3 +1,4 @@
+import { reveal, showAdjust, chooseTool } from "./support/study-controls.mjs";
 /** Menu geometry and contextual reading against the actual built application. */
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -18,14 +19,16 @@ try {
   const page=active=await browser.newPage({viewport,reducedMotion:'reduce'});await installWorkerTap(page);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);await ready(page);await page.evaluate(()=>document.fonts.ready);
   const c=await page.evaluate(()=>window.__ecgTap.last.ecg);assert.equal(c.view.format,'3x4+1');assert.equal(c.acquisition,'ideal');
-  assert.equal(await page.locator('#reading-details > h3').count(),0);
+  assert.equal(await page.locator('#reading-details > h3').innerText(),'Qué comprobar');
   assert(await page.getByRole('region',{name:'Lectura del ECG',exact:true}).isVisible());
+  await reveal(page,'.reading-more');
   assert(await page.locator('#structured-description').isVisible());assert.equal(await page.locator('#reading-details > summary,[data-action=present-30]').count(),0);
   assert.equal(await page.locator('#inspector .control-limits').count(),0);
   assert.equal(await page.locator('#structured-description dt,#structured-description dl,#structured-description h3').count(),0);
   assert(!(await page.locator('#structured-description').innerText()).includes('Ref. ST'));
   assert.equal(await page.locator('#trace-calibration').evaluate(e=>getComputedStyle(e).textAlign),'right');
   assert.equal(await page.locator('[data-mode=rhythm],[data-action=annotations],[data-key=filter],.view-settings,.view-aids').count(),0);
+  await page.locator('.reading-more summary').click();await page.evaluate(()=>scrollTo(0,0));
   const before=await geometry(page),pixels=await page.locator('#ecg').evaluate(e=>e.toDataURL()),n=await workerReplies(page);
   await page.locator('.paper-menu > summary').click();
   assert.deepEqual(await geometry(page),before,'Opening Vista must not move the ECG or extend the page');
@@ -37,6 +40,7 @@ try {
   await page.keyboard.press('Escape');assert.deepEqual(await geometry(page),before);
   assert.equal(await page.locator('#ecg').evaluate(e=>e.toDataURL()),pixels);assert.equal(await workerReplies(page),n);
   await page.locator('#ecg').focus();await page.keyboard.press('r');assert.equal(await page.locator('[data-mode=paper]').getAttribute('aria-selected'),'true');assert.equal(await workerReplies(page),n);
+  await reveal(page,'.reading-more');
   const reference=page.getByRole('button',{name:'Referencia del ST',exact:true});await reference.scrollIntoViewIfNeeded();
   const beforeReference=await geometry(page);await reference.click();await page.locator('#dialog').waitFor({state:'visible'});const openReference=await geometry(page);
   assert.match(await page.locator('#dialog').innerText(),/V2–V3.*2 mm.*varón/);
@@ -54,15 +58,16 @@ try {
     ['vf',['hr','pr','qrs','qtc','axis','conduction'],[]],['asystole',['hr','pr','qrs','qtc','axis','conduction'],[]]
    ]){
     await importCase(page,{...c,rhythm});
+    await showAdjust(page);
     const fields=await page.locator('#quick-adjust [data-key]').evaluateAll(es=>es.filter(e=>e.checkVisibility()).map(e=>({key:e.dataset.key,disabled:e.disabled})));
     assert(fields.every(e=>!e.disabled));const seen=new Set(fields.map(e=>e.key));
     hidden.forEach(key=>assert(!seen.has(key),rhythm+' hides '+key));visible.forEach(key=>assert(seen.has(key),rhythm+' retains '+key));
     assert.equal(await page.locator('#adjust,#inspector').count(),0);results.push({rhythm,visible:[...seen]});
    }
-   await importCase(page,c);await page.locator('#quick-adjust').scrollIntoViewIfNeeded();
+   await importCase(page,c);await showAdjust(page);await page.locator('#quick-adjust').scrollIntoViewIfNeeded();
    await page.locator('#toast.visible').waitFor({state:'hidden'});await page.screenshot({path:resolve(out,'adjust-desktop.png')});
    results.push({adjustHeight:await page.locator('#quick-adjust').evaluate(e=>e.getBoundingClientRect().height)});
-   await page.locator('[data-action=about]').click();await page.getByText('Cómo se genera este ECG',{exact:true}).click();
+   await chooseTool(page,'about');await page.getByText('Cómo se genera este ECG',{exact:true}).click();
    assert.match(await page.locator('#dialog').innerText(),/Límites del modelo/);assert(await page.locator('#dialog #amplitude-note').isVisible());
    assert.equal(await page.locator('.information-content > details').count(),3);
    await page.keyboard.press('Escape');await page.locator('#dialog').waitFor({state:'hidden'});

@@ -3,3 +3,5 @@
 # This third-party license is stored with CRLF; preserve its original bytes.
 tests/reference/ludb/fixtures/LICENSE-LUDB.txt -text -eol
 *.dat -text
+# MQ1995's bundled page contains embedded shaders, fonts and anatomical data.
+public/atlas/visor.html -text -diff

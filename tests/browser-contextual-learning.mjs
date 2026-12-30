@@ -1,3 +1,4 @@
+import { showAdjust } from "./support/study-controls.mjs";
 /** Coordinator's browser checks: teaching copy never owns samples or measurements. */
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -5,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {chooseCatalogPreset} from './support/catalog-navigation.mjs';
 const out=resolve(process.argv[2]??'../ECG-QA/contextual-learning-browser');await mkdir(out,{recursive:true});
-const browser=await chromium.launch(),results=[],errors=[];let active,failure;
+const browser=await chromium.launch({args:["--disable-webgl"]}),results=[],errors=[];let active,failure;
 const ready=p=>p.locator('#signal-loading').waitFor({state:'hidden'});
 const education=p=>p.locator('#reading-education').textContent();
 async function audit(p){
@@ -52,6 +53,7 @@ try{
    for(const [key,value]of [['hr','90'],['pr','190'],['axis','-35'],['qrs','125'],['qtc','440'],['conduction','rbbb']]){
     await choose(p,'sinus');const ordinary=await education(p);
     await p.evaluate(()=>window.__holdTeaching=true);
+    await showAdjust(p);
     if(key==='conduction')await p.locator('#quick-adjust [data-key=conduction]').selectOption(value);
     else{const input=p.locator(`#quick-adjust [data-quick-number=${key}]`);await input.fill(value);await input.press('Tab');}
     await p.waitForFunction(()=>window.__heldTeaching.length>0);
@@ -66,14 +68,15 @@ try{
    }
    // Hold one valid reply, then choose a different case before delivery.
    await choose(p,'sinus');await p.evaluate(()=>window.__holdTeaching=true);
+   await showAdjust(p);
    const input=p.locator('#quick-adjust [data-quick-number=pr]');await input.fill('210');await input.press('Tab');await p.waitForFunction(()=>window.__heldTeaching.length>0);
    await chooseCatalogPreset(p,'rbbb');await p.evaluate(()=>{window.__holdTeaching=false;window.__releaseTeaching();});await ready(p);
    assert.equal(await p.locator('#case-title').innerText(),'Bloqueo de rama derecha');assert(!/210/.test(await education(p)),'A late edit must not narrate the newly selected case');
    results.push({retiredEditCannotNarrateAnotherCase:true});
   }
   await choose(p,'anterior');
-  const order=await p.evaluate(()=>{const a=document.querySelector('#structured-description'),b=document.querySelector('#reading-lesson');return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);});assert(order,'Electrical description precedes contraction in DOM and visual reading');
-  const beforeEcho=await snapshot(p),slider=p.locator('#lesson-echo-time');await slider.scrollIntoViewIfNeeded();await slider.press('End');await slider.press('Home');assert.deepEqual(await snapshot(p),beforeEcho);
+  const order=await p.evaluate(()=>{const a=document.querySelector('#reading-education'),b=document.querySelector('#reading-lesson');return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);});assert(order,'Electrical description precedes contraction in DOM and visual reading');
+  const beforeEcho=await snapshot(p),slider=p.locator('#lm-time');await p.locator('[data-action=wall-echo]').click();await slider.scrollIntoViewIfNeeded();await slider.press('End');await slider.press('Home');await close(p);assert.deepEqual(await snapshot(p),beforeEcho);
   await choose(p,'wenckebach');assert.equal(await p.locator('#reading-lesson').getAttribute('data-kind'),'av');
   assert(await p.evaluate(()=>!!(document.querySelector('#reading-lesson').compareDocumentPosition(document.querySelector('#structured-description'))&Node.DOCUMENT_POSITION_FOLLOWING)));
   await p.getByRole('button',{name:'Practicar',exact:true}).click();await ready(p);assert.equal(await education(p),'');assert.equal(await p.locator('#reading-lesson').textContent(),'');assert.equal(await p.locator('#reading-details').isVisible(),false);

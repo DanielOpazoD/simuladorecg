@@ -4,27 +4,46 @@ import { caseContext } from "../presets/case-context";
 /** Curriculum, not a classifier. Contrasts are questions to inspect, never
  * automatically inferred findings. Only the existing fourteen exercises are used. */
 export const PRACTICE = {
-  sinus: { alternatives: ["af", "av1", "flutter"], leads: "II y aVR", cue: "Comprueba la actividad P y su relación con cada QRS; regularidad aislada no demuestra origen sinusal." },
-  af: { alternatives: ["flutter", "sinus", "bigeminy"], leads: "II y V1; tira larga", cue: "Compara la variación de RR y busca actividad auricular organizada. Distingue irregularidad variable de un patrón alternante repetido." },
-  flutter: { alternatives: ["af", "sinus", "vt"], leads: "II, III, aVF y V1", cue: "Busca actividad auricular repetitiva entre QRS. La frecuencia ventricular por sí sola no distingue flutter de otras taquicardias." },
-  wenckebach: { alternatives: ["av1", "complete", "af"], leads: "II; tira larga", cue: "Sigue cada P y compara los PR consecutivos y la pausa. Un PR mediano no demuestra la secuencia de Wenckebach." },
-  complete: { alternatives: ["wenckebach", "av1", "vt"], leads: "II y V1; tira larga", cue: "Sigue por separado los ciclos auriculares y ventriculares. Una coincidencia P-QRS aislada no demuestra conducción AV." },
-  rbbb: { alternatives: ["lbbb", "vt", "vvi"], leads: "V1, I y V6", cue: "Compara las fuerzas terminales de V1 con I/V6; un QRS ancho aislado no identifica una rama." },
-  lbbb: { alternatives: ["rbbb", "vvi", "anterior"], leads: "V1, I, aVL y V6", cue: "Revisa morfología ventricular y cambios secundarios antes de atribuir el ST a lesión primaria. Busca espigas para contrastar estimulación." },
-  inferior: { alternatives: ["anterior", "wellens_b", "sinus"], leads: "II, III, aVF, I y aVL", cue: "Compara el nivel del ST entre inferiores y derivaciones opuestas. El territorio observado no demuestra una arteria culpable." },
-  vt: { alternatives: ["vvi", "lbbb", "flutter"], leads: "II, V1 y V6; tira larga", cue: "Relaciona anchura, regularidad, actividad auricular y espigas. No toda taquicardia de QRS ancho queda identificada por la anchura." },
-  bigeminy: { alternatives: ["af", "wenckebach", "vt"], leads: "II y V1; tira larga", cue: "Busca alternancia repetida de complejos y acoplamiento. Contrasta esa repetición con irregularidad variable o bloqueo auricular." },
-  av1: { alternatives: ["sinus", "wenckebach", "complete"], leads: "II", cue: "Comprueba si cada P conduce y compara PR de varios latidos. No confundas un PR prolongado fijo con PR progresivos o disociación." },
-  anterior: { alternatives: ["inferior", "lbbb", "wellens_b"], leads: "V1-V4 e inferiores", cue: "Compara distribución de ST/T y QRS. La forma regional orienta la lectura; no asigna por sí sola arteria, oclusión ni tratamiento." },
-  vvi: { alternatives: ["lbbb", "vt", "complete"], leads: "II, V1 y V6", cue: "Busca espigas y su relación con el QRS; distingue la estimulación de una morfología ancha sin estímulo visible." },
-  wellens_b: { alternatives: ["anterior", "lbbb", "sinus"], leads: "V2-V4", cue: "Compara polaridad y forma de T con ST y QRS. La imagen de T invertida no establece el síndrome clínico ni su anatomía." },
+  sinus: { leads: "II y aVR", cue: "Comprueba la actividad P y su relación con cada QRS; regularidad aislada no demuestra origen sinusal." },
+  af: { leads: "II y V1; tira larga", cue: "Compara la variación de RR y busca actividad auricular organizada. Distingue irregularidad variable de un patrón alternante repetido." },
+  flutter: { leads: "II, III, aVF y V1", cue: "Busca actividad auricular repetitiva entre QRS. La frecuencia ventricular por sí sola no distingue flutter de otras taquicardias." },
+  wenckebach: { leads: "II; tira larga", cue: "Sigue cada P y compara los PR consecutivos y la pausa. Un PR mediano no demuestra la secuencia de Wenckebach." },
+  complete: { leads: "II y V1; tira larga", cue: "Sigue por separado los ciclos auriculares y ventriculares. Una coincidencia P-QRS aislada no demuestra conducción AV." },
+  rbbb: { leads: "V1, I y V6", cue: "Compara las fuerzas terminales de V1 con I/V6; un QRS ancho aislado no identifica una rama." },
+  lbbb: { leads: "V1, I, aVL y V6", cue: "Revisa morfología ventricular y cambios secundarios antes de atribuir el ST a lesión primaria. Busca espigas para contrastar estimulación." },
+  inferior: { leads: "II, III, aVF, I y aVL", cue: "Compara el nivel del ST entre inferiores y derivaciones opuestas. El territorio observado no demuestra una arteria culpable." },
+  vt: { leads: "II, V1 y V6; tira larga", cue: "Relaciona anchura, regularidad, actividad auricular y espigas. No toda taquicardia de QRS ancho queda identificada por la anchura." },
+  bigeminy: { leads: "II y V1; tira larga", cue: "Busca alternancia repetida de complejos y acoplamiento. Contrasta esa repetición con irregularidad variable o bloqueo auricular." },
+  av1: { leads: "II", cue: "Comprueba si cada P conduce y compara PR de varios latidos. No confundas un PR prolongado fijo con PR progresivos o disociación." },
+  anterior: { leads: "V1-V4 e inferiores", cue: "Compara distribución de ST/T y QRS. La forma regional orienta la lectura; no asigna por sí sola arteria, oclusión ni tratamiento." },
+  vvi: { leads: "II, V1 y V6", cue: "Busca espigas y su relación con el QRS; distingue la estimulación de una morfología ancha sin estímulo visible." },
+  wellens_b: { leads: "V2-V4", cue: "Compara polaridad y forma de T con ST y QRS. La imagen de T invertida no establece el síndrome clínico ni su anatomía." },
 } as const;
 export type PracticeId = keyof typeof PRACTICE;
 export const PRACTICE_IDS = Object.keys(PRACTICE) as PracticeId[];
-export function practiceQuestion(random: readonly number[]) {
+// Every option in a set is itself an exercise that can draw the same set.
+// Contrast atrial organization, AV conduction, wide QRS or regional ST–T.
+export const contrastSets: readonly (readonly [PracticeId,PracticeId,PracticeId,PracticeId])[] = [
+  ["sinus","af","flutter","bigeminy"],
+  ["sinus","av1","wenckebach","complete"],
+  ["af","flutter","wenckebach","complete"],
+  ["av1","wenckebach","bigeminy","af"],
+  ["rbbb","lbbb","vvi","vt"],
+  ["vt","bigeminy","rbbb","vvi"],
+  ["lbbb","complete","vvi","rbbb"],
+  ["inferior","anterior","wellens_b","lbbb"],
+  ["inferior","anterior","wellens_b","rbbb"],
+];
+export type PracticeHistory = ReadonlyMap<string, readonly string[]>;
+
+export function practiceQuestion(random: readonly number[], history?: PracticeHistory) {
   const index = (n: number, size: number) => (Number.isFinite(n) ? Math.abs(Math.trunc(n)) : 0) % size;
   const id = PRACTICE_IDS[index(random[0], PRACTICE_IDS.length)];
-  const choices: PracticeId[] = [...PRACTICE[id].alternatives];
+  const previous = history?.get(id);
+  const available = contrastSets.filter(set => set.includes(id) && !set.every(key => previous?.includes(key)));
+  // The two low bits choose the answer slot. The remaining bits select a set.
+  const selected = available[index(Math.floor(random[1] / 4), available.length)];
+  const choices = selected.filter(option => option !== id) as PracticeId[];
   choices.splice(index(random[1], 4), 0, id);
   return { id, choices };
 }
@@ -60,6 +79,7 @@ export function practiceFeedback(id: PracticeId, c: ECGCase, s: Pick<Signal,"fs"
   const lesson=PRACTICE[id], context=caseContext(c);
   const observations: string[]=[];
   const limitations=[...context.warnings];
+  const method: string[] = [];
   const clean=!c.artifacts.reversed && Object.values(c.artifacts).every(v=>v===false || v===0) && (c.filter==="off" || c.filter==="diagnostic");
   const referenceCurrent=context.preset?.id===id;
   if (!referenceCurrent || !clean || !s || !m) {
@@ -83,10 +103,11 @@ export function practiceFeedback(id: PracticeId, c: ECGCase, s: Pick<Signal,"fs"
             : "Diferencia ST* II/III no concluyente con el margen de lectura de 0,02 mV.");
           if (Math.abs(st.I!)>ST_READING_MARGIN_MV) observations.push(`En I, ST* ${st.I!>0 ? "positivo" : "negativo"} respecto de PR local.`);
         }
-        limitations.push("J* es el final QRS estimado, no un punto adjudicado. Los 0,02 mV son un margen de lectura, no un umbral diagnóstico. ST* no confirma ni excluye oclusión.");
+        limitations.push("El ST estimado no confirma ni excluye una oclusión. La arteria está definida en este caso.");
+        method.push("J* marca el final estimado del QRS. La referencia es el PR local. El margen de lectura de 0,02 mV carece de valor como umbral diagnóstico.");
       }
     }
     if (!observations.length) observations.push("No hay medidas suficientemente disponibles. Usa la comparación visual y los calibres; no se sustituyen por valores configurados.");
   }
-  return { observations, limitations, cue: lesson.cue, leads: lesson.leads, referenceCurrent };
+  return { observations, limitations, method, cue: lesson.cue, leads: lesson.leads, referenceCurrent };
 }

@@ -1,6 +1,51 @@
-# ECG Lab — v1.5.0
+# ECG Lab — v1.16.0
 
 Simulador educativo de ECG de 12 derivaciones. Vite + TypeScript + Canvas, sin backend ni IA diagnóstica. La señal mostrada es sintética; los registros de referencia se usan únicamente fuera del producto. Ningún preset está validado clínicamente.
+
+## Lectura visual del QRS
+
+En **Leer → Ritmo sinusal → Ver el eje en II**, observa cómo cambia el área del QRS entre dos ejemplos. Pulsa **Latido completo** para situarlo entre P y T. En **Explorar → QRS → Este caso** puedes elegir dos de las doce derivaciones y comparar el mismo latido a igual escala. [Cómo se dibujan los trazados y cuándo se omiten las etiquetas](docs/qrs-visual.md).
+
+## Leer, Explorar y Practicar
+
+- **Leer** abre el papel del caso. En un ejemplo coronario compatible, pulsa **Ver V3 y III juntas** o el par indicado para comparar el mismo instante. **Comparar casos** abre dos registros independientes. Usa **Medir** para ver intervalos, utilizar calibres o localizar el punto J. Pulsa una cifra de la cabecera para contrastar el modelo con la estimación. **Ajustar** abre los parámetros editables.
+- **Explorar** conserva el caso. En un ejemplo focal, **Ver V3 en corazón y eco** u otra derivación compatible lleva al plano correspondiente. **Plano** y **Movimiento** permiten cambiar el corte y el patrón de contracción sin reiniciar el latido. **Otros mapas** reúne Einthoven, eje y precordiales. **Opciones** permite acceder a capas, velocidades y fases adicionales cuando están disponibles.
+- **Practicar** oculta la familia y las referencias durante el intento. Comparte grupos de alternativas entre casos y cambia el grupo al repetir un patrón. **Responder ↓** aparece cuando las opciones quedan por debajo de la pantalla. Al responder puedes volver al trazado, explorar el caso o continuar con otro. **Leer** mantiene el ECG actual al salir.
+- El menú **Más opciones** reúne guardado, exportación, tema e información con fuentes. La [guía de uso y verificación](docs/leer-explorar-practicar.md) describe el alcance.
+
+## Plano de corte móvil
+
+En **Explorar → Caso → Eco** el plano turquesa cruza el corazón del caso. Con **Plano** activo, arrastra sobre el corazón o el eco. También puedes usar el deslizador y las flechas del teclado. En PSAX, desplázate desde la base a la izquierda hacia el ápex a la derecha. Con **Girar** cambia el ángulo de observación del corazón. El botón de retorno junto al deslizador centra el corte.
+
+Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=PSAX`. Deja el cursor en sístole, barre el plano y vuelve al centro. Después reproduce el latido. La [guía del corte móvil](docs/corte-eco.md) explica la anatomía usada, las aproximaciones del registro con MQ1995 y los límites del barrido.
+
+## Ecocardiografía sincronizada
+
+En un infarto focal abre **Explorar → Caso → Eco** y pulsa **Ver sístole**. Elige A4C, A2C, PLAX o PSAX para ver cómo cambia la pared visible con el plano. El ECG y el corazón 3D mantienen el mismo instante. Con **Guías**, la línea ámbar sigue el borde endocárdico de la región de interés y la discontinua muestra su posición normal simulada. Si la región queda fuera del corte, pulsa el plano sugerido.
+
+Prueba `?caso=anterior&explorar=V3&movimiento=discinesia&eco=A2C` o `?caso=rv_infarct&explorar=V1&movimiento=acinesia&eco=A4C`. La [guía del esquema fijo](docs/eco-sincronizada.md) describe el modelo de respaldo. Consulta también la [correspondencia de planos y segmentos](docs/eco-planos.md).
+
+## Movimiento regional
+
+En un infarto focal, abre **Explorar → Caso → Ver sístole**. Compara **Normal**, **Hipocinesia**, **Acinesia** y **Discinesia** en la misma muestra y vuelve a **Ver reposo**. La curva bajo el ECG indica el desplazamiento local simulado. El ECG aporta los tiempos del latido. La elección del patrón es un ejercicio docente.
+
+Para abrir directamente la comparación en sístole, añade `?caso=anterior&explorar=V3&movimiento=discinesia`. La [guía de movimiento regional](docs/movimiento-regional.md) explica el reloj, los ejemplos disponibles y sus límites.
+
+## Mapa coronario
+
+En los casos de isquemia e infarto, pulsa **Explorar → Caso**. El corazón muestra la pared de interés en ámbar y, cuando procede, la arteria en turquesa. Pulsa sus nombres para aislar las capas. **Comparar** conserva el instante y la escala de ambas derivaciones. **Punto J** y **J + 60** leen el ST del registro simulado.
+
+Prueba `?caso=inferior&explorar=III&comparar=aVL`, `?caso=inferior_lcx&explorar=V6&comparar=V2` o `?caso=posterior&explorar=V2`. La [guía del mapa](docs/mapa-coronario.md) distingue la arteria definida en el caso, las asociaciones posibles y los patrones sin vaso único.
+
+## Explorar el ritmo
+
+En las arritmias y bloqueos, **Explorar → Caso → Ritmo** abre el corazón 3D y cuatro segundos de las doce señales. El control inferior recorre los primeros diez segundos. Las filas A y V vinculan solo los eventos conducidos del modelo. Las flechas saltan de un evento al siguiente e **Instante clave** vuelve al hallazgo. **Latido** conserva la lectura de un complejo representativo cuando está disponible.
+
+Para estudiar un bloqueo, añade `?caso=wenckebach&explorar=II` a la dirección de la aplicación. Prueba también `?caso=complete_v&explorar=II`, `?caso=af&explorar=V1` y `?caso=rbbb&explorar=V1&comparar=V6`. Consulta la [guía de sincronización](docs/sincronizacion-ritmo.md) sobre el reloj, los límites clínicos y las comprobaciones.
+
+## Explorar el latido
+
+Pulsa **Explorar** en ritmo sinusal. **Caso** abre el QRS del registro, la anatomía de MQ1995 vinculada por fases cuando es compatible y las doce derivaciones en miniatura. Para comparar dos polaridades pulsa **V1 → Comparar**. Abre **Opciones** para elegir una fase o arrastra el cursor en la tira. **Atlas 3D** permite estudiar por separado los ejemplos completos de MQ1995 sin salir de la pantalla. Al volver a **Caso** se conserva el punto de lectura. La [guía](docs/explorar-latido.md) explica los controles, la procedencia de cada animación y sus límites.
 
 ## Ciclo actual: fidelidad de la señal
 

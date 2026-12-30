@@ -7,6 +7,14 @@ export const esc = (s: unknown) =>
       ]!,
   );
 const paths: Record<string, string> = {
+  compareLeads: "M2 7c3-3 6-3 10 0s7 3 10 0M2 17c3-3 6-3 10 0s7 3 10 0",
+  heart: "M12 21 4 13C-3 5 7-1 12 6c5-7 15-1 8 7z",
+  echo: "M12 3 2 17a16 16 0 0 0 20 0L12 3ZM6 12a10 10 0 0 0 12 0M9 8a5 5 0 0 0 6 0",
+  plane: "M2 14 14 6 22 10 10 18Z M12 3v4m0 10v4",
+  orbit: "M7 17c-3-.8-5-2.5-5-4.5C2 9 6 7 12 7s10 2 10 5.5S18 18 12 18m3-3-3 3 3 3M12 3v9",
+  compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM17 7l-3 7-7 3 3-7zM10 10l4 4",
+  triangle: "M2 4h20L12 21z",
+  axis: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM1 12h22M12 1v22",
   pulse: "M2 12h4l3-8 5 16 3-8h5",
   grid: "M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18",
   monitor: "M3 4h18v13H3zM8 21h8M12 17v4",
