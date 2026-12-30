@@ -37,7 +37,16 @@ try{
    const automatic=await page.locator('#automatic-overlay').innerHTML();
    // Move to a lower lead: closing the lens must preserve both scrollports and focus.
    const opener=page.locator('[data-reading-segment="11"]');await opener.scrollIntoViewIfNeeded();
-   const beforeLens=await position(page);await opener.click();await page.keyboard.press('Escape');
+   // With the sticky toolbar over a short landscape viewport, Playwright
+   // may scroll again while targeting the segment. Record at activation.
+   await opener.evaluate(el=>el.addEventListener('click',()=>{
+    const wrap=document.querySelector('#canvas-wrap');
+    window.beforeLens={x:scrollX,y:scrollY,left:wrap.scrollLeft,top:wrap.scrollTop,zoom:document.querySelector('[data-action=zoom-reset]').textContent};
+   },{once:true,capture:true}));
+   await opener.click();await page.locator('#lead-explorer').waitFor();
+   const beforeLens=await page.evaluate(()=>window.beforeLens);
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>document.activeElement?.dataset.readingSegment==='11');
    assert.deepEqual(await position(page),beforeLens);assert.equal(await opener.evaluate(e=>e===document.activeElement),true);
    assert.equal(await page.locator('#automatic-overlay').innerHTML(),automatic);
    await chooseTool(page,'caliper');

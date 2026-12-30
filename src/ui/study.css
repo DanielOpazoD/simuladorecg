@@ -177,6 +177,13 @@
 #quiz-panel .practice-next button { min-height:44px; }
 #reading-source { color:var(--muted); font-size:.9rem; margin:12px 0; }
 @media(max-width:23.5rem) {
+  /* Keep the four sinus choices on one line when their words fit.
+     Allow natural wrapping as text size increases. */
+  #app .variant-tabs:has(#variant-tab-sinus) { display:flex; flex-wrap:wrap; gap:0; margin-inline:-4px; }
+  #app .variant-tabs:has(#variant-tab-sinus) > button {
+    flex:1 1 min-content; min-width:min-content; padding:3px 2px;
+    overflow-wrap:normal; word-break:normal; font-size:.79rem;
+  }
   #app .trace-tools { justify-content:space-between; }
   #app .view-options .paper-zoom-controls {
     width:100%; margin-top:8px; align-items:center;
