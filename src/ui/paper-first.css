@@ -297,3 +297,6 @@ dialog:has(.measurements-overview) .dialog-head { display:grid; grid-template-co
  .measurements-overview > .control-note { margin:4px 0; }
  .measurements-summary th,.measurements-summary td { padding:4px; }
 }
+@media(max-width:360px) and (max-height:600px) {
+ .measurements-summary th,.measurements-summary td { padding-block:2px; }
+}

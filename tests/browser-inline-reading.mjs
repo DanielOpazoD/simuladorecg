@@ -6,7 +6,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {chromium} from 'playwright';
 import {chooseCatalogPreset} from './support/catalog-navigation.mjs';
-import {installWorkerTap,readTrace,workerReplies} from './support/worker-tap.mjs';
+import {installWorkerTap,readTrace,workerReplies,waitForReply} from './support/worker-tap.mjs';
 const out=resolve(process.argv[2]??'../ECG-QA/inline-reading');await mkdir(dirname(out),{recursive:true});await mkdir(out);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const browser=await chromium.launch({args:["--disable-webgl"]}),results=[],errors=[];let failure,active;
@@ -81,12 +81,24 @@ try{
    assert(await page.locator('#reading-lesson').isHidden());assert.equal(await page.locator('#reading-lesson').getAttribute('data-kind'),null);
    await chooseCatalogPreset(page,'anterior');await page.locator('#signal-loading').waitFor({state:'hidden'});
    const c=(await readTrace(page)).case;c.phase='chronic';
-   await page.goto(url+'#case='+Buffer.from(JSON.stringify(c)).toString('base64url'));await page.locator('#signal-loading').waitFor({state:'hidden'});assert(await page.locator('#reading-lesson').isHidden());
+   const loadCase=async()=>{
+    const replies=await workerReplies(page);
+    await page.evaluate(hash=>{location.hash=hash;},'#case='+Buffer.from(JSON.stringify(c)).toString('base64url'));
+    await waitForReply(page,replies);
+    return (await readTrace(page)).case;
+   };
+   assert.equal((await loadCase()).phase,'chronic');
+   await page.locator('[data-action=wall-echo]').click();
+   await page.locator('.eco-scan').waitFor();
+   assert.match(await page.locator('#lead-map').innerText(),/no fecha el infarto ni identifica la arteria previa/);
+   assert(await page.locator('[data-co-layer=artery]').isDisabled());
+   await page.keyboard.press('Escape');await page.locator('#lead-map').waitFor({state:'detached'});
    c.phase='acute';c.artifacts.reversed=true;
-   await page.goto(url+'#case='+Buffer.from(JSON.stringify(c)).toString('base64url'));await page.locator('#signal-loading').waitFor({state:'hidden'});assert(await page.locator('#reading-lesson').isHidden());
+   assert.equal((await loadCase()).artifacts.reversed,true);
+   assert(await page.locator('#reading-lesson').isHidden());
    await page.locator('[data-action=practice]').click();await page.locator('#signal-loading').waitFor({state:'hidden'});
    assert.equal(await page.locator('#reading-education').textContent(),'');assert.equal(await page.locator('#reading-lesson').textContent(),'');assert.equal(await page.locator('#reading-lesson').getAttribute('data-kind'),null);
-   await page.getByRole('button',{name:'Leer',exact:true}).click();results.push({practiceConcealed:true,reversedAndChronicExcluded:true});
+   await page.getByRole('button',{name:'Leer',exact:true}).click();results.push({practiceConcealed:true,reversedExcluded:true,chronicNoCulprit:true});
   }
   await page.close();
  }

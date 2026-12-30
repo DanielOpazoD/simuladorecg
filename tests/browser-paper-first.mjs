@@ -110,7 +110,11 @@ try{
     const pixels=await page.locator('#ecg').evaluate(e=>e.toDataURL());
     const pngBefore=id==='anterior'&&v.width===1440?await exportHash():null;
     await chooseTool(page,'lens-st');assert.equal(await jButton.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#st-lens-note').count(),0);
-    if(!v.zoom)assert.deepEqual(await page.locator('#ecg').boundingBox(),paperPosition,'J/ST must not move the ECG');
+    // On short landscape screens Playwright scrolls to reach the last tool.
+    // Check the paper's document position, including any layout shift caused by the menu.
+    if(!v.zoom)assert.deepEqual(await page.locator('#ecg').evaluate(e=>{
+     const r=e.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height};
+    }),paperPosition,'J/ST must not move the ECG');
     assert.notEqual(await page.locator('#ecg').evaluate(e=>e.toDataURL()),pixels);
     if(pngBefore)assert.equal(await exportHash(),pngBefore,'J/ST reading aid must not alter the print export');
     if(id==='anterior')await page.screenshot({path:resolve(out,`j-st-${v.width}-${v.height}-${v.dark?'dark':v.zoom?'zoom':'light'}.png`)});
